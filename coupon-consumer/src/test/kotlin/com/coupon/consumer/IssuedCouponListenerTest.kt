@@ -24,9 +24,9 @@ class IssuedCouponListenerTest(
     @Autowired val jdbc: JdbcClient,
     @Autowired val container: KafkaContainer,
 ) {
-    private fun newEvent(): Long =
-        jdbc.sql("INSERT INTO coupon_event(name, total_quantity, open_at) VALUES ('c', 10, now()) RETURNING id")
-            .query(Long::class.java).single()
+    private fun newEvent(total: Int = 10): Long =
+        jdbc.sql("INSERT INTO coupon_event(name, total_quantity, open_at) VALUES ('c', ?, now()) RETURNING id")
+            .param(total).query(Long::class.java).single()
 
     private fun message(eventId: Long, userId: String) =
         """{"eventId":$eventId,"userId":"$userId","issuedAt":"2026-11-18T01:00:00Z"}"""
@@ -59,6 +59,21 @@ class IssuedCouponListenerTest(
 
         await.atMost(Duration.ofSeconds(10)) untilAsserted { assertEquals(1, count(eventId, "sentinel")) }
         assertEquals(1, count(eventId, "dup"))
+    }
+
+    @Test
+    fun `total_quantity를 넘는 메시지는 저장되지 않는다`() {
+        // 발행 타임아웃 후 보상됐지만 실제로는 전달된 메시지가 늦게 도착하는 경우 (리뷰 C1)
+        val eventId = newEvent(total = 1)
+        val sentinelEvent = newEvent()
+        val key = "cap-${UUID.randomUUID()}"
+
+        kafka.send("coupon.issued", key, message(eventId, "late")).get()
+        kafka.send("coupon.issued", key, message(eventId, "new")).get()
+        kafka.send("coupon.issued", key, message(sentinelEvent, "sentinel")).get()
+
+        await.atMost(Duration.ofSeconds(20)) untilAsserted { assertEquals(1, count(sentinelEvent)) }
+        assertEquals(1, count(eventId))
     }
 
     @Test

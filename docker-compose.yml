@@ -10,6 +10,9 @@ services:
 
   redis:
     image: redis:8-alpine
+    # persistence 끔. 재시작 = 키 전부 유실 → issue.lua가 -1 → 503(fail-closed).
+    # 오래된 RDB 스냅샷이 복원되면 이미 팔린 재고가 되살아난다.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
     ports: ["6379:6379"]
 
   kafka:

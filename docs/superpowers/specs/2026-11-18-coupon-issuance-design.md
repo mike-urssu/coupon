@@ -123,6 +123,8 @@ coupon/
 
 ### Consumer
 - `INSERT ... ON CONFLICT (event_id, user_id) DO NOTHING`. 같은 메시지를 재소비해도 결과는 1건이다.
+- 새로 저장된 경우에만 같은 트랜잭션에서 `UPDATE coupon_event SET issued_quantity = issued_quantity + 1 WHERE id = ? AND issued_quantity < total_quantity`를 실행한다. 갱신 행이 0이면 롤백하고 예외를 던져 DLT로 보낸다.
+- 이유: Kafka 발행이 타임아웃돼 Redis를 보상했는데 메시지는 실제로 전달된 경우, 또는 Redis가 오래된 상태로 복원된 경우에도 DB가 초과 발급을 막는 최종 방어선이 된다.
 - Spring Kafka `DefaultErrorHandler`로 3회 재시도한 뒤 `coupon.issued.DLT`로 보낸다.
 
 ### C baseline 발급 (`POST /events/{id}/issue-db`)
@@ -144,7 +146,7 @@ CREATE TABLE coupon_event (
   id              bigserial PRIMARY KEY,
   name            text        NOT NULL,
   total_quantity  int         NOT NULL,
-  issued_quantity int         NOT NULL DEFAULT 0,  -- C baseline 전용
+  issued_quantity int         NOT NULL DEFAULT 0,  -- DB 기준 발급 수. C baseline 판정과 consumer 상한 보장에 사용
   open_at         timestamptz NOT NULL,
   created_at      timestamptz NOT NULL DEFAULT now()
 );
@@ -161,6 +163,8 @@ CREATE TABLE coupon (
 ### 알려진 한계
 - **Kafka 동기 발행:** 처리량 비용이 있다. 측정 결과 병목이면 비동기 발행 + Outbox로 바꾼다.
 - **조회 지연:** `GET my-coupon`은 DB를 조회하므로 발급 직후 잠시 보이지 않을 수 있다. 발급 성공 여부의 기준은 issue 응답이다.
+- **발행 타임아웃의 모호성:** 타임아웃이 나도 메시지는 브로커에 기록됐을 수 있다. 보상 후 늦게 도착한 메시지는 consumer의 DB 상한에 걸려 DLT로 간다. 이 경우 200을 받은 다른 사용자의 쿠폰이 DB에 없을 수 있다. 초과 발급 대신 이 불일치를 택하고, DLT 알람으로 감지한다.
+- **Redis persistence 끔:** 재시작하면 키가 모두 유실되고 발급이 503으로 멈춘다(fail-closed). 오래된 스냅샷이 복원되면 팔린 재고가 되살아나기 때문이다. 재개하려면 재고를 수동으로 다시 적재해야 한다 (stock = total - DB 발급 수 - 처리 중 메시지).
 - **보상 실패:** Kafka 발행 실패 후 보상 Lua마저 실패하면 재고 1장이 손실된다. 덜 발급되는 방향이라 초과 발급은 아니다. 학습 단계에서는 허용한다.
 
 ## 4. 클러스터와 네트워크
