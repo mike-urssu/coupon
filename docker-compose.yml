@@ -26,3 +26,5 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      # 토픽은 앱의 NewTopic(로컬) / Strimzi KafkaTopic(k8s)으로만 만든다. auto-create는 파티션 1개짜리를 만든다.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
