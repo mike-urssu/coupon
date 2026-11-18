@@ -1,27 +1,30 @@
-package com.coupon.api.issue
+package com.coupon.api.issue.redis
 
 import com.coupon.api.event.EventService
-import io.micrometer.core.instrument.MeterRegistry
+import com.coupon.api.issue.IssueMetrics
+import com.coupon.api.issue.IssueResult
+import com.coupon.api.messaging.IssuedEventPublisher
+import com.coupon.domain.message.CouponIssuedMessage
+import java.time.Clock
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataAccessException
 import org.springframework.stereotype.Service
-import java.time.Clock
 
-/** A 방식: Redis Lua로 판정하고 Kafka로 비동기 저장을 맡긴다. */
+/** A 방식: Redis Lua로 판정하고 DB 저장은 Kafka를 거쳐 consumer에 맡긴다. */
 @Service
 class RedisIssueService(
     private val eventService: EventService,
     private val stock: StockRedisRepository,
     private val publisher: IssuedEventPublisher,
     private val clock: Clock,
-    private val meters: MeterRegistry,
+    private val metrics: IssueMetrics,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     fun issue(eventId: Long, userId: String): IssueResult {
         val event = eventService.get(eventId)
         val result = if (clock.instant() < event.openAt) IssueResult.NOT_OPEN else decide(eventId, userId)
-        meters.counter("coupon.issue", "result", result.name, "mode", "redis").increment()
+        metrics.record("redis", result)
         return result
     }
 
@@ -38,7 +41,7 @@ class RedisIssueService(
         if (result != IssueResult.ISSUED) return result
 
         return try {
-            publisher.publish(eventId, userId, clock.instant())
+            publisher.publish(CouponIssuedMessage(eventId, userId, clock.instant()))
             IssueResult.ISSUED
         } catch (e: Exception) {
             log.error("publish failed, rolling back eventId={} userId={}", eventId, userId, e)

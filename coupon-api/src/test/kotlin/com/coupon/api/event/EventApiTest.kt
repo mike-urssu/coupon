@@ -2,15 +2,15 @@ package com.coupon.api.event
 
 import com.coupon.api.TestHttp
 import com.coupon.api.TestcontainersConfiguration
+import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 import org.springframework.data.redis.core.StringRedisTemplate
 import tools.jackson.databind.json.JsonMapper
-import kotlin.test.assertEquals
-import org.junit.jupiter.api.assertThrows
 
 @Import(TestcontainersConfiguration::class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)

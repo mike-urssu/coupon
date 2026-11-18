@@ -1,5 +1,9 @@
 package com.coupon.consumer
 
+import java.time.Duration
+import java.util.UUID
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import org.apache.kafka.clients.consumer.ConsumerConfig
 import org.apache.kafka.clients.consumer.KafkaConsumer
 import org.apache.kafka.common.serialization.StringDeserializer
@@ -12,10 +16,6 @@ import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.kafka.core.KafkaTemplate
 import org.testcontainers.kafka.KafkaContainer
-import java.time.Duration
-import java.util.UUID
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 
 @Import(TestcontainersConfiguration::class)
 @SpringBootTest(properties = ["spring.flyway.enabled=true"])

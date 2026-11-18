@@ -1,9 +1,14 @@
-package com.coupon.api.issue
+package com.coupon.api.issue.db
 
 import com.coupon.api.TestHttp
 import com.coupon.api.TestcontainersConfiguration
 import com.coupon.api.event.EventNotFoundException
 import com.coupon.api.event.EventService
+import com.coupon.api.issue.IssueResult
+import java.time.Instant
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
@@ -11,10 +16,6 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.simple.JdbcClient
-import java.time.Instant
-import java.util.concurrent.Callable
-import java.util.concurrent.Executors
-import kotlin.test.assertEquals
 
 @Import(TestcontainersConfiguration::class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -77,6 +78,13 @@ class DbIssueTest(
         val eventId = openEvent(1)
         service.issue(eventId, "u1")
         assertEquals(IssueResult.SOLD_OUT, service.issue(eventId, "u2"))
+    }
+
+    @Test
+    fun `재고 소진 후 기존 발급자는 DUPLICATE`() {
+        val eventId = openEvent(1)
+        service.issue(eventId, "u1")
+        assertEquals(IssueResult.DUPLICATE, service.issue(eventId, "u1"))
     }
 
     @Test

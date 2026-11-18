@@ -1,8 +1,14 @@
-package com.coupon.api.issue
+package com.coupon.api.issue.redis
 
 import com.coupon.api.TestHttp
 import com.coupon.api.TestcontainersConfiguration
 import com.coupon.api.event.EventService
+import java.time.Duration
+import java.time.Instant
+import java.util.UUID
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import org.apache.kafka.clients.consumer.ConsumerConfig
 import org.apache.kafka.clients.consumer.KafkaConsumer
 import org.apache.kafka.common.serialization.StringDeserializer
@@ -13,12 +19,6 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 import org.testcontainers.kafka.KafkaContainer
-import java.time.Duration
-import java.time.Instant
-import java.util.UUID
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
 
 @Import(TestcontainersConfiguration::class)
 @AutoConfigureMetrics

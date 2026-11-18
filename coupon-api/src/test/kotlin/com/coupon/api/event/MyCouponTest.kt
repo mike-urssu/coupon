@@ -2,14 +2,14 @@ package com.coupon.api.event
 
 import com.coupon.api.TestHttp
 import com.coupon.api.TestcontainersConfiguration
+import java.time.Instant
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
-import java.time.Instant
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 @Import(TestcontainersConfiguration::class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)

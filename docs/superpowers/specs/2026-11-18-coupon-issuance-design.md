@@ -73,11 +73,12 @@ Gradle 멀티모듈 모노레포. 서비스마다 독립 이미지로 배포한�
 
 ### 기술 스택
 - Kotlin 2.x, Spring Boot 4.x, JDK 21. 정확한 버전은 구현 계획 작성 시 최신 안정판으로 확정한다.
-- PostgreSQL, Redis, Kafka (Strimzi, KRaft)
+- PostgreSQL (Spring Data JPA, Flyway), Redis, Kafka (Strimzi, KRaft)
 
 ### 레포 구조
 ```
 coupon/
+  coupon-domain/    # JPA 엔티티, Repository, Kafka 메시지 계약, Flyway SQL (api/consumer 공유)
   coupon-api/
   coupon-consumer/
   k8s/          # 앱과 인프라 manifest (Kustomize)
@@ -122,21 +123,20 @@ coupon/
 | 503 | - | Redis 또는 Kafka 장애 |
 
 ### Consumer
-- `INSERT ... ON CONFLICT (event_id, user_id) DO NOTHING`. 같은 메시지를 재소비해도 결과는 1건이다.
-- 새로 저장된 경우에만 같은 트랜잭션에서 `UPDATE coupon_event SET issued_quantity = issued_quantity + 1 WHERE id = ? AND issued_quantity < total_quantity`를 실행한다. 갱신 행이 0이면 롤백하고 예외를 던져 DLT로 보낸다.
+- C baseline과 같은 비관적 락 패턴으로 처리한다.
+  - 이미 저장된 (event_id, user_id)면 무시한다. 같은 메시지를 재소비해도 결과는 1건이다.
+  - `issued_quantity >= total_quantity`면 예외를 던져 재시도 후 DLT로 보낸다.
+  - 그 외에는 `issued_quantity + 1`, `coupon` 저장.
 - 이유: Kafka 발행이 타임아웃돼 Redis를 보상했는데 메시지는 실제로 전달된 경우, 또는 Redis가 오래된 상태로 복원된 경우에도 DB가 초과 발급을 막는 최종 방어선이 된다.
 - Spring Kafka `DefaultErrorHandler`로 3회 재시도한 뒤 `coupon.issued.DLT`로 보낸다.
 
 ### C baseline 발급 (`POST /events/{id}/issue-db`)
-한 트랜잭션 안에서 실행한다.
-1. 다음 조건부 UPDATE를 실행한다.
-   ```sql
-   UPDATE coupon_event
-      SET issued_quantity = issued_quantity + 1
-    WHERE id = ? AND issued_quantity < total_quantity AND open_at <= now()
-   ```
-2. 갱신 행이 1개면 `INSERT coupon`을 실행한다. unique 위반이면 롤백하고 `DUPLICATE`.
-3. 갱신 행이 0개면 오픈 전 여부를 구분해서 `NOT_OPEN` 또는 `SOLD_OUT`을 응답한다.
+한 트랜잭션 안에서 이벤트 행을 비관적 락(`SELECT ... FOR UPDATE`)으로 잡고 판정한다. 락이 같은 이벤트 요청을 직렬화하므로 확인과 증가 사이에 경쟁이 없다.
+1. 이벤트가 없으면 `404`.
+2. 오픈 전이면 `NOT_OPEN`.
+3. 이미 받은 사용자면 `DUPLICATE`.
+4. `issued_quantity >= total_quantity`면 `SOLD_OUT`.
+5. 그 외에는 `issued_quantity + 1`, `coupon` 저장 후 `ISSUED`.
 
 A와 C는 서로 다른 이벤트로 테스트해서 재고가 섞이지 않게 한다.
 

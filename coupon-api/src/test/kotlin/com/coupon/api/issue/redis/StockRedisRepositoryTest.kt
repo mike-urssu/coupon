@@ -1,18 +1,18 @@
-package com.coupon.api.issue
+package com.coupon.api.issue.redis
 
 import com.coupon.api.TestcontainersConfiguration
-import com.coupon.api.event.RedisKeys
+import com.coupon.api.issue.IssueResult
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.data.redis.core.StringRedisTemplate
-import java.util.concurrent.Callable
-import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicLong
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 
 @Import(TestcontainersConfiguration::class)
 @SpringBootTest

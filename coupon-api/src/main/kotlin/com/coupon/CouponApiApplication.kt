@@ -1,15 +1,11 @@
-package com.coupon.api
+package com.coupon
 
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
-import org.springframework.context.annotation.Bean
-import java.time.Clock
 
+// com.coupon 패키지에 두어 coupon-domain(com.coupon.domain)의 엔티티와 Repository도 스캔한다.
 @SpringBootApplication
-class CouponApiApplication {
-    @Bean
-    fun clock(): Clock = Clock.systemUTC()
-}
+class CouponApiApplication
 
 fun main(args: Array<String>) {
     runApplication<CouponApiApplication>(*args)

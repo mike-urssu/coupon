@@ -1,3 +1,3 @@
 rootProject.name = "coupon"
 
-include("coupon-schema", "coupon-api", "coupon-consumer")
+include("coupon-domain", "coupon-api", "coupon-consumer")
