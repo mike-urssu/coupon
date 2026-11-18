@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: coupon-api
+  datasource:
+    url: jdbc:postgresql://localhost:5433/coupon
+    username: coupon
+    password: coupon
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
