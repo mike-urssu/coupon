@@ -4,6 +4,7 @@ import com.coupon.domain.coupon.Coupon
 import com.coupon.domain.coupon.CouponRepository
 import com.coupon.domain.event.CouponEventRepository
 import com.coupon.domain.message.CouponIssuedMessage
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -17,6 +18,8 @@ class IssuedCouponService(
     private val eventRepository: CouponEventRepository,
     private val couponRepository: CouponRepository,
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
     /**
      * 발급 메시지를 쿠폰으로 저장한다. 이벤트 행 락으로 같은 이벤트 처리를 직렬화한다.
      * - 같은 메시지 재소비: 이미 있으면 무시 (멱등)
@@ -26,11 +29,24 @@ class IssuedCouponService(
      */
     @Transactional
     fun save(message: CouponIssuedMessage) {
-        val event = eventRepository.findByIdForUpdate(message.eventId) ?: throw UnknownEventException(message.eventId)
-        if (couponRepository.existsByEventIdAndUserId(message.eventId, message.userId)) return
-        if (!event.hasStock()) throw OverCapacityException(message.eventId, message.userId)
+        val (eventId, userId) = message
+        val event = eventRepository.findByIdForUpdate(eventId) ?: run {
+            log.warn("[consumer] unknown event: eventId={} userId={}", eventId, userId)
+            throw UnknownEventException(eventId)
+        }
+        if (couponRepository.existsByEventIdAndUserId(eventId, userId)) {
+            log.info("[consumer] duplicate message skipped: eventId={} userId={}", eventId, userId)
+            return
+        }
+        if (!event.hasStock()) {
+            log.warn("[consumer] over capacity, rejecting: eventId={} userId={} issued={}/{}",
+                eventId, userId, event.issuedQuantity, event.totalQuantity)
+            throw OverCapacityException(eventId, userId)
+        }
 
         event.issue()
-        couponRepository.save(Coupon(message.eventId, message.userId, message.issuedAt))
+        couponRepository.save(Coupon(eventId, userId, message.issuedAt))
+        log.debug("[consumer] saved: eventId={} userId={} issued={}/{}",
+            eventId, userId, event.issuedQuantity, event.totalQuantity)
     }
 }

@@ -30,3 +30,8 @@ management:
     web:
       exposure:
         include: health,prometheus
+
+logging:
+  level:
+    # 요청마다 찍히는 흐름 로그는 DEBUG. 흐름을 볼 때만 켠다: --logging.level.com.coupon=debug
+    com.coupon: info

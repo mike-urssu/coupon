@@ -25,6 +25,7 @@ class RedisIssueService(
         val event = eventService.get(eventId)
         val result = if (clock.instant() < event.openAt) IssueResult.NOT_OPEN else decide(eventId, userId)
         metrics.record("redis", result)
+        log.debug("[redis] issue done: eventId={} userId={} result={}", eventId, userId, result)
         return result
     }
 
@@ -32,20 +33,22 @@ class RedisIssueService(
         val result = try {
             stock.tryIssue(eventId, userId)
         } catch (e: StockNotLoadedException) {
-            log.error("stock missing, failing closed", e)
+            log.error("[redis] stock key missing, failing closed: eventId={} userId={}", eventId, userId, e)
             return IssueResult.ERROR
         } catch (e: DataAccessException) {
-            log.error("redis unavailable, failing closed", e)
+            log.error("[redis] redis unavailable, failing closed: eventId={} userId={}", eventId, userId, e)
             return IssueResult.ERROR
         }
+        log.debug("[redis] lua decided: eventId={} userId={} result={}", eventId, userId, result)
         if (result != IssueResult.ISSUED) return result
 
         return try {
             publisher.publish(CouponIssuedMessage(eventId, userId, clock.instant()))
             IssueResult.ISSUED
         } catch (e: Exception) {
-            log.error("publish failed, rolling back eventId={} userId={}", eventId, userId, e)
+            log.error("[redis] publish failed, rolling back Redis: eventId={} userId={}", eventId, userId, e)
             stock.rollback(eventId, userId)
+            log.warn("[redis] rolled back: eventId={} userId={}", eventId, userId)
             IssueResult.ERROR
         }
     }

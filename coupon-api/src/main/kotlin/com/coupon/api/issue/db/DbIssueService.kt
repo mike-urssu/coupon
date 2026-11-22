@@ -7,6 +7,7 @@ import com.coupon.domain.coupon.Coupon
 import com.coupon.domain.coupon.CouponRepository
 import com.coupon.domain.event.CouponEventRepository
 import java.time.Clock
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -18,10 +19,14 @@ class DbIssueService(
     private val clock: Clock,
     private val metrics: IssueMetrics,
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
     @Transactional
     fun issue(eventId: Long, userId: String): IssueResult {
         val now = clock.instant()
         val event = eventRepository.findByIdForUpdate(eventId) ?: throw EventNotFoundException(eventId)
+        log.debug("[db] row lock acquired: eventId={} userId={} issued={}/{}",
+            eventId, userId, event.issuedQuantity, event.totalQuantity)
         val result = when {
             !event.isOpen(now) -> IssueResult.NOT_OPEN
             couponRepository.existsByEventIdAndUserId(eventId, userId) -> IssueResult.DUPLICATE
@@ -33,6 +38,7 @@ class DbIssueService(
             }
         }
         metrics.record("db", result)
+        log.debug("[db] issue done: eventId={} userId={} result={}", eventId, userId, result)
         return result
     }
 }
