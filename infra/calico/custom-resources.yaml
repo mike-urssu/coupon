@@ -1,0 +1,31 @@
+# Calico 설치 설정 (tigera operator가 읽는다).
+# 적용 순서: operator-crds.yaml → tigera-operator.yaml → 이 파일
+apiVersion: operator.tigera.io/v1
+kind: Installation
+metadata:
+  name: default
+spec:
+  calicoNetwork:
+    ipPools:
+      - name: default-ipv4-ippool
+        # kubeadm podSubnet(infra/kubeadm/kubeadm-config.yaml)과 같아야 한다
+        cidr: 10.244.0.0/16
+        # 노드마다 /26(64개 IP) 블록을 나눠 준다
+        blockSize: 26
+        # 같은 서브넷 노드끼리는 그대로 라우팅하고, 다른 서브넷일 때만 VXLAN으로 감싼다.
+        # 세 노드가 모두 172.30.1.0/24라서 실제로는 캡슐화 없이 직접 라우팅된다.
+        encapsulation: VXLANCrossSubnet
+        # Pod가 클러스터 밖(인터넷)으로 나갈 때 노드 IP로 주소를 바꾼다(SNAT)
+        natOutgoing: Enabled
+        nodeSelector: all()
+    # 노드 IP를 어느 인터페이스에서 찾을지. 기본값(첫 번째로 찾은 IP)은 Lima 내부 NAT(eth0)를
+    # 고를 수 있는데, 모든 VM이 같은 192.168.5.15라서 노드 간 Pod 통신이 깨진다.
+    nodeAddressAutodetectionV4:
+      interface: lima0
+---
+# Calico 리소스를 kubectl로 다루게 해 주는 API 서버
+apiVersion: operator.tigera.io/v1
+kind: APIServer
+metadata:
+  name: default
+spec: {}
