@@ -3,7 +3,8 @@
 # 클러스터 바깥(맥북)에서 들어오는 HTTP 입구. LoadBalancer(MetalLB)가 없으므로 NodePort로 연다.
 # 모든 노드의 같은 포트로 들어오면 Traefik이 Ingress 규칙에 따라 서비스로 보낸다.
 service:
-  type: NodePort
+  spec:
+    type: NodePort       # chart 42부터 service.type이 아니라 service.spec.type
 ports:
   web:
     nodePort: 30080      # http://<아무 노드 IP>:30080
