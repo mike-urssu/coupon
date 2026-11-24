@@ -1,0 +1,71 @@
+# M2 완료 확인용 테스트 앱. 응답에 자기 Pod 이름(Hostname)과 IP를 돌려준다.
+#   kubectl apply -f infra/smoke/whoami.yaml
+#   curl http://<노드 IP>:30080/
+# 확인이 끝나면 삭제: kubectl delete -f infra/smoke/whoami.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: smoke
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: whoami
+  namespace: smoke
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: whoami
+  template:
+    metadata:
+      labels:
+        app: whoami
+    spec:
+      # Pod를 노드에 고르게 나눠 배치한다 (노드 간 Pod 통신을 확인하려고).
+      # cp-1에는 control-plane taint가 있어 워커 2대에 2개 + 1개로 배치된다.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: whoami
+      containers:
+        - name: whoami
+          image: traefik/whoami:v1.11.0
+          ports:
+            - containerPort: 80
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 32Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: whoami
+  namespace: smoke
+spec:
+  selector:
+    app: whoami
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: whoami
+  namespace: smoke
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: whoami
+                port:
+                  number: 80
