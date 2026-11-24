@@ -28,6 +28,9 @@ spec:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
+          # 기본값(Ignore)은 taint가 있어 Pod를 못 놓는 cp-1까지 "Pod 0개 노드"로 계산해서
+          # 세 번째 Pod가 skew 위반으로 Pending에 빠진다. taint를 존중해 cp-1을 계산에서 뺀다.
+          nodeTaintsPolicy: Honor
           labelSelector:
             matchLabels:
               app: whoami
