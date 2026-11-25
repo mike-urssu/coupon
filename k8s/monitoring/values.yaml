@@ -1,0 +1,57 @@
+# kube-prometheus-stack Helm values (chart 93.9.0)
+#   helm install kps prometheus-community/kube-prometheus-stack --version 93.9.0 -n monitoring -f k8s/monitoring/values.yaml
+# 사전: Secret grafana-admin (k8s/README.md)
+
+prometheus:
+  service:
+    type: NodePort
+    nodePort: 30090          # http://<노드 IP>:30090
+  prometheusSpec:
+    # 기본값은 이 Helm 릴리스 라벨이 붙은 ServiceMonitor/PodMonitor/PrometheusRule만 수집한다.
+    # false로 두면 우리가 따로 만든 리소스(k8s/monitoring/*.yaml)도 모든 네임스페이스에서 찾는다.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    retention: 7d
+    resources:
+      requests: { cpu: 200m, memory: 1Gi }
+      limits: { memory: 2Gi }
+    # 지표를 디스크에 보관한다 (기본 emptyDir는 Pod가 다시 만들어지면 사라짐 → M4 측정 데이터 유실)
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 10Gi
+
+grafana:
+  admin:
+    # 차트 기본 비밀번호(prom-operator)는 널리 알려져 있으므로 직접 만든 Secret을 쓴다
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  service:
+    type: NodePort
+    nodePort: 30300          # http://<노드 IP>:30300
+  sidecar:
+    dashboards:
+      enabled: true
+      # 이 라벨이 붙은 ConfigMap을 대시보드로 자동 등록한다 (k8s/monitoring/kustomization.yaml)
+      label: grafana_dashboard
+      searchNamespace: ALL
+
+# 알림을 보낼 곳(Slack 등)이 아직 없다. 알람 상태는 Prometheus/Grafana 화면에서 본다.
+alertmanager:
+  enabled: false
+
+# kubeadm 기본 설정에서 이 구성 요소들은 지표 포트를 127.0.0.1에만 연다.
+# Prometheus가 접근할 수 없어 항상 DOWN으로 표시되는 소음이 되므로 수집 대상에서 뺀다.
+kubeEtcd:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeProxy:
+  enabled: false
