@@ -1,0 +1,18 @@
+# Traefik NodePort(30080)로 들어온 요청을 coupon-api로 보낸다: http://<노드 IP>:30080/events/...
+# consumer는 HTTP API가 없어 외부에 노출하지 않는다 (지표는 클러스터 안에서 Prometheus가 수집).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: coupon-api
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: coupon-api
+                port:
+                  name: http

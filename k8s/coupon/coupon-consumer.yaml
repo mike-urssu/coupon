@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: coupon-consumer
+  labels:
+    app: coupon-consumer
+    app.kubernetes.io/part-of: coupon    # Prometheus ServiceMonitor가 이 라벨로 수집 대상을 찾는다
+spec:
+  selector:
+    app: coupon-consumer
+  ports:
+    - name: http
+      port: 8081
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coupon-consumer
+  labels:
+    app: coupon-consumer
+    app.kubernetes.io/part-of: coupon
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: coupon-consumer
+  template:
+    metadata:
+      labels:
+        app: coupon-consumer
+        app.kubernetes.io/part-of: coupon
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull           # private ghcr.io 이미지 인증
+      securityContext:
+        runAsNonRoot: true          # 이미지의 USER 10001로 실행되는지 확인 (root면 시작 거부)
+      containers:
+        - name: app
+          image: coupon-consumer                 # kustomization.yaml images:가 ghcr.io/...:<태그>로 바꾼다
+          ports:
+            - name: http
+              containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: coupon-common
+          env:
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: postgres-credentials, key: password }
+          # Spring Boot는 k8s 위에서 실행되면 liveness/readiness 그룹을 자동으로 노출한다.
+          # startup: JVM 기동이 느려도(최대 150초) liveness가 먼저 죽이지 않게 막는다
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 5
+            failureThreshold: 30
+          # liveness: 실패하면 컨테이너 재시작
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 10
+          # readiness: 실패하면 Service에서 빠져 트래픽을 받지 않음 (재시작은 안 함)
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 768Mi }   # JVM 힙은 이 값의 75% (Dockerfile MaxRAMPercentage)
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true  # 쓰기는 /tmp만 허용 (Tomcat 임시 파일)
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

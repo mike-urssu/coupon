@@ -1,7 +1,21 @@
+# coupon-api, coupon-consumer 배포
+#   kubectl apply -k k8s/coupon
+# 사전: k8s/coupon-infra, k8s/kafka 배포, Secret postgres-credentials, ghcr-pull (k8s/README.md)
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: coupon
-resources: []   # Task 3에서 Deployment, Service, Ingress 추가
+resources:
+  - coupon-api.yaml
+  - coupon-consumer.yaml
+  - ingress.yaml
+# 두 앱 공통 접속 정보. 이름 뒤에 내용 해시가 붙어(coupon-common-xxxx), 값을 바꾸면 Deployment가 자동으로 재시작된다.
+configMapGenerator:
+  - name: coupon-common
+    literals:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/coupon
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=coupon-kafka-kafka-bootstrap.kafka.svc:9092
+      # 토픽은 Strimzi KafkaTopic(복제 3)이 만든다. 앱의 NewTopic(복제 1)이 먼저 만들지 않게 끈다.
+      - SPRING_KAFKA_ADMIN_AUTO_CREATE=false
 # Deployment는 image: coupon-api 처럼 짧은 이름을 쓰고, 실제 레지스트리와 태그는 여기서 바꾼다.
 # newTag는 scripts/build-push.sh가 git 커밋 해시로 갱신한다.
 images:
