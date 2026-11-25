@@ -1,0 +1,8 @@
+CPU usage: 13.4% user, 17.39% sys, 69.56% idle 
+CPU usage: 58.71% user, 35.3% sys, 6.24% idle 
+CPU usage: 53.1% user, 42.69% sys, 4.28% idle 
+CPU usage: 50.61% user, 45.45% sys, 3.93% idle 
+CPU usage: 51.66% user, 44.87% sys, 3.45% idle 
+CPU usage: 53.6% user, 43.33% sys, 3.60% idle 
+CPU usage: 52.10% user, 44.33% sys, 3.55% idle 
+CPU usage: 51.14% user, 44.70% sys, 4.14% idle 
