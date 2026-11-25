@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # [맥미니] 부하 측정 1회: 워밍업 → 측정용 이벤트 생성 → 본 측정(맥미니 CPU 기록) → EVENT_ID 출력
-# 사용: bash load-test/run.sh <redis|db> [VUS=200] [ITERATIONS=100000]
-#   STOCK(기본 10000), WARMUP(기본 2000), BASE_URL 환경 변수로 바꿀 수 있다.
+# 사용:
+#   닫힌 모델: bash load-test/run.sh <redis|db> [VUS=200] [ITERATIONS=100000]
+#   열린 모델: RATE=800 bash load-test/run.sh <redis|db>     (초당 800건 × DURATION, 기본 2m)
+#   STOCK(기본 10000), WARMUP(기본 2000), DURATION, MAX_VUS(기본 2000), BASE_URL 환경 변수로 바꿀 수 있다.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -11,6 +13,9 @@ ITERATIONS=${3:-100000}
 BASE_URL=${BASE_URL:-http://172.30.1.78:30080}
 STOCK=${STOCK:-10000}
 WARMUP=${WARMUP:-2000}
+RATE=${RATE:-}
+DURATION=${DURATION:-2m}
+MAX_VUS=${MAX_VUS:-2000}
 [[ $MODE == redis || $MODE == db ]] || { echo "MODE는 redis 또는 db"; exit 1; }
 mkdir -p load-test/results
 
@@ -28,8 +33,14 @@ k6 run -q -e MODE="$MODE" -e EVENT_ID="$W" -e VUS=50 -e ITERATIONS="$WARMUP" -e 
 sleep 5
 
 ID=$(new_event "m4-$MODE" "$STOCK")
-CPU_LOG=load-test/results/$MODE-$ID-cpu.txt
-echo "== 본 측정: mode=$MODE event=$ID stock=$STOCK vus=$VUS iterations=$ITERATIONS"
+if [ -n "$RATE" ]; then
+  NAME=$MODE-r$RATE-$ID
+  echo "== 본 측정 (열린 모델): mode=$MODE event=$ID stock=$STOCK rate=${RATE}/s duration=$DURATION"
+else
+  NAME=$MODE-$ID
+  echo "== 본 측정 (닫힌 모델): mode=$MODE event=$ID stock=$STOCK vus=$VUS iterations=$ITERATIONS"
+fi
+CPU_LOG=load-test/results/$NAME-cpu.txt
 
 # 맥미니 CPU를 5초마다 기록한다 (k6와 VM이 CPU를 나눠 쓰므로 포화 여부를 확인하려고)
 top -l 0 -s 5 -n 0 | grep --line-buffered 'CPU usage' > "$CPU_LOG" &
@@ -37,6 +48,7 @@ TOP_PID=$!
 trap 'kill "$TOP_PID" 2>/dev/null || true' EXIT
 
 k6 run -e MODE="$MODE" -e EVENT_ID="$ID" -e VUS="$VUS" -e ITERATIONS="$ITERATIONS" \
+  -e RATE="$RATE" -e DURATION="$DURATION" -e MAX_VUS="$MAX_VUS" \
   -e BASE_URL="$BASE_URL" load-test/issue-spike.js
 
 kill "$TOP_PID" 2>/dev/null || true

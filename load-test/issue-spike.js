@@ -1,6 +1,14 @@
-// 선착순 발급 부하 테스트 (닫힌 모델): VU들이 요청 ITERATIONS건을 나눠 보내고, 응답을 받으면 다음 요청을 보낸다.
-// 직접 실행보다 load-test/run.sh를 쓴다 (이벤트 생성, 워밍업, CPU 기록 포함).
+// 선착순 발급 부하 테스트. 직접 실행보다 load-test/run.sh를 쓴다 (이벤트 생성, 워밍업, CPU 기록 포함).
+//
+// 두 가지 부하 모델:
+// - 닫힌 모델 (기본): VU들이 요청 ITERATIONS건을 나눠 보내고, 응답을 받으면 다음 요청을 보낸다.
+//   결과 TPS = 그 동시성에서의 최대 처리량. 가장 약한 곳(DB 락, 호스트 CPU 등)까지 밀어붙인다.
+// - 열린 모델 (RATE 지정): 응답과 상관없이 초당 RATE건씩 DURATION 동안 새 요청을 시작한다.
+//   실제 선착순 오픈처럼 사용자가 서버 속도를 기다려 주지 않는 상황. 같은 부하에서 지연을 비교한다.
+//   서버가 못 따라오면 VU가 쌓이고, MAX_VUS를 넘으면 요청을 시작조차 못 한다(dropped_iterations).
+//
 //   k6 run -e MODE=redis -e EVENT_ID=1 load-test/issue-spike.js
+//   k6 run -e MODE=redis -e EVENT_ID=1 -e RATE=800 load-test/issue-spike.js
 import http from 'k6/http';
 import exec from 'k6/execution';
 import { Counter } from 'k6/metrics';
@@ -12,16 +20,22 @@ const EVENT_ID = __ENV.EVENT_ID;
 const VUS = parseInt(__ENV.VUS || '200', 10);
 const ITERATIONS = parseInt(__ENV.ITERATIONS || '100000', 10);
 const DUP_RATE = parseFloat(__ENV.DUP_RATE || '0.05'); // 이미 요청한 사용자가 다시 누르는 비율
+const RATE = __ENV.RATE ? parseInt(__ENV.RATE, 10) : null;   // 열린 모델: 초당 요청 수
+const DURATION = __ENV.DURATION || '2m';
+const MAX_VUS = parseInt(__ENV.MAX_VUS || '2000', 10);
 const RESULT_DIR = __ENV.RESULT_DIR || 'load-test/results';
 const QUIET = __ENV.QUIET === '1';                   // 워밍업: 결과 파일을 남기지 않는다
 
 if (!EVENT_ID) throw new Error('EVENT_ID가 필요합니다');
 if (MODE !== 'redis' && MODE !== 'db') throw new Error('MODE는 redis 또는 db');
 
+const scenario = RATE
+  ? { executor: 'constant-arrival-rate', rate: RATE, timeUnit: '1s', duration: DURATION,
+      preAllocatedVUs: VUS, maxVUs: MAX_VUS }
+  : { executor: 'shared-iterations', vus: VUS, iterations: ITERATIONS, maxDuration: '10m' };
+
 export const options = {
-  scenarios: {
-    spike: { executor: 'shared-iterations', vus: VUS, iterations: ITERATIONS, maxDuration: '10m' },
-  },
+  scenarios: { spike: scenario },
   summaryTrendStats: ['avg', 'p(50)', 'p(95)', 'p(99)', 'max'],
   tags: { mode: MODE },
 };
@@ -56,6 +70,7 @@ export default function () {
 
 export function handleSummary(data) {
   const out = { stdout: textSummary(data, { indent: ' ', enableColors: true }) };
-  if (!QUIET) out[`${RESULT_DIR}/${MODE}-${EVENT_ID}.json`] = JSON.stringify(data, null, 2);
+  const name = RATE ? `${MODE}-r${RATE}-${EVENT_ID}` : `${MODE}-${EVENT_ID}`;
+  if (!QUIET) out[`${RESULT_DIR}/${name}.json`] = JSON.stringify(data, null, 2);
   return out;
 }
