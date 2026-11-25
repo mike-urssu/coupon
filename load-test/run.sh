@@ -42,5 +42,6 @@ k6 run -e MODE="$MODE" -e EVENT_ID="$ID" -e VUS="$VUS" -e ITERATIONS="$ITERATION
 kill "$TOP_PID" 2>/dev/null || true
 # 형식: "CPU usage: 12.3% user, 4.5% sys, 83.2% idle". 첫 표본은 부팅 이후 누적값이라 버린다.
 awk 'NR > 1 { for (i = 1; i <= NF; i++) if ($i == "idle") { v = $(i-1); sub("%", "", v); s += 100 - v; n++; if (100 - v > m) m = 100 - v } }
-     END { if (n) printf "== 맥미니 CPU 사용률: 평균 %.1f%%, 최대 %.1f%% (%d개 표본, 90%% 넘으면 무효)\n", s/n, m, n }' "$CPU_LOG"
+     END { if (n) printf "== 맥미니 CPU 사용률: 평균 %.1f%%, 최대 %.1f%% (%d개 표본, 90%% 넘으면 무효)\n", s/n, m, n
+           else print "== 맥미니 CPU 사용률: 표본 없음 (측정이 5초보다 짧음)" }' "$CPU_LOG"
 echo "EVENT_ID=$ID"
