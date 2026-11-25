@@ -25,6 +25,10 @@ management:
     web:
       exposure:
         include: health,prometheus
+  metrics:
+    tags:
+      # 모든 지표에 서비스 이름을 붙여 Grafana에서 api/consumer를 나눠 본다
+      application: ${spring.application.name}
 
 logging:
   level:

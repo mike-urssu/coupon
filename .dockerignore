@@ -1,0 +1,4 @@
+# 빌드 컨텍스트에는 bootJar만 보낸다 (소스, .git, 다른 빌드 산출물 제외)
+*
+!coupon-api/build/libs/*.jar
+!coupon-consumer/build/libs/*.jar

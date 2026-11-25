@@ -116,6 +116,11 @@ class RedisIssueApiTest(
 
         val body = http.get("/actuator/prometheus").body
 
-        assertTrue(body.contains("""coupon_issue_total{mode="redis",result="ISSUED""""), body.take(500))
+        val issued = body.lines().firstOrNull { it.startsWith("coupon_issue_total{") && "result=\"ISSUED\"" in it }
+        assertTrue(issued != null && "mode=\"redis\"" in issued, body.take(500))
+        // Grafana에서 서비스별로 나눠 보기 위한 공통 태그
+        assertTrue("application=\"coupon-api\"" in issued, issued)
+        // p99 지연 계산용 histogram (histogram_quantile)
+        assertTrue(body.contains("http_server_requests_seconds_bucket{"), "histogram 없음")
     }
 }

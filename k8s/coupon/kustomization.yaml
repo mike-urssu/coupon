@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: coupon
+resources: []   # Task 3에서 Deployment, Service, Ingress 추가
+# Deployment는 image: coupon-api 처럼 짧은 이름을 쓰고, 실제 레지스트리와 태그는 여기서 바꾼다.
+# newTag는 scripts/build-push.sh가 git 커밋 해시로 갱신한다.
+images:
+  - name: coupon-api
+    newName: ghcr.io/mike-urssu/coupon-api
+    newTag: initial
+  - name: coupon-consumer
+    newName: ghcr.io/mike-urssu/coupon-consumer
+    newTag: initial
