@@ -1,0 +1,18 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: coupon
+  namespace: monitoring
+spec:
+  groups:
+    - name: coupon
+      rules:
+        # DLT에 메시지가 쌓였다 = consumer가 재시도 끝에 저장하지 못한 발급이 있다.
+        # 상한 초과(Redis와 DB 불일치)나 존재하지 않는 이벤트. 사용자는 200을 받았을 수 있으므로 반드시 확인한다.
+        - alert: CouponDltMessages
+          expr: sum(increase(kafka_topic_partition_current_offset{topic="coupon.issued.DLT"}[5m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "coupon.issued.DLT에 최근 5분간 메시지가 쌓였습니다"
+            description: "consumer 로그의 'sending to DLT'와 'over capacity'를 확인하세요."

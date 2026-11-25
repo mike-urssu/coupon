@@ -1,0 +1,89 @@
+# k8s 배포
+
+맥미니 클러스터(`infra/README.md`)에 쿠폰 서비스와 모니터링을 올린다.
+모든 명령은 맥북의 `~/projects/coupon`에서, `KUBECONFIG=~/.kube/coupon.conf` 상태로 실행한다.
+구축 과정 전체는 `docs/superpowers/plans/2026-11-24-m3-deploy-monitoring.md`에 있다.
+
+## 구성
+
+| 네임스페이스 | 내용 | 디렉터리 |
+|---|---|---|
+| `coupon` | PostgreSQL(+exporter), Redis(+exporter), NetworkPolicy | `coupon-infra/` |
+| `kafka` | Strimzi operator(Helm), Kafka 3노드(KRaft dual-role), 토픽 2개 | `kafka/` |
+| `coupon` | coupon-api ×2, coupon-consumer ×2, Ingress | `coupon/` |
+| `monitoring` | kube-prometheus-stack(Helm), 수집 대상, 알람, 대시보드 | `monitoring/` |
+
+| 접속 | 주소 |
+|---|---|
+| 앱 API | `http://172.30.1.78:30080/events/...` (아무 노드 IP) |
+| Grafana | `http://172.30.1.78:30300` → Dashboards → Coupon Overview |
+| Prometheus | `http://172.30.1.78:30090` (targets, alerts) |
+
+## Secret (git에 넣지 않는다)
+
+```bash
+kubectl apply -f k8s/coupon-infra/namespace.yaml
+kubectl -n coupon create secret generic postgres-credentials --from-literal=password="$(openssl rand -base64 18)"
+kubectl -n coupon create secret docker-registry ghcr-pull \
+  --docker-server=ghcr.io --docker-username=mike-urssu --docker-password='<read:packages 토큰>'
+
+kubectl create namespace monitoring
+kubectl -n monitoring create secret generic grafana-admin \
+  --from-literal=admin-user=admin --from-literal=admin-password="$(openssl rand -base64 18)"
+```
+
+- 비밀번호 확인: `kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d`
+- ghcr 토큰이 만료되면(90일) `ghcr-pull`을 지우고 다시 만든다. 그 전까지 새 Pod는 `ImagePullBackOff`가 된다.
+
+## 처음부터 배포하는 순서
+
+```bash
+kubectl apply -k k8s/coupon-infra
+
+helm install strimzi oci://quay.io/strimzi-helm/strimzi-kafka-operator --version 1.3.1 -n kafka --create-namespace
+kubectl apply -k k8s/kafka
+kubectl -n kafka wait kafka/coupon-kafka --for=condition=Ready --timeout=600s
+
+kubectl apply -k k8s/coupon
+
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm install kps prometheus-community/kube-prometheus-stack --version 93.9.0 -n monitoring -f k8s/monitoring/values.yaml
+kubectl apply -k k8s/monitoring
+```
+
+## 앱 재배포 (코드를 바꾼 뒤)
+
+```bash
+git commit ...                          # 먼저 코드 커밋 (태그 = 커밋 해시)
+bash scripts/build-push.sh              # 빌드, ghcr push, k8s/coupon/kustomization.yaml 태그 갱신
+git commit -am "deploy: <태그>" && git push
+kubectl apply -k k8s/coupon
+kubectl -n coupon rollout status deployment coupon-api
+```
+
+되돌리기: `kubectl -n coupon rollout undo deployment coupon-api` (또는 kustomization 태그를 이전 값으로 바꿔 apply)
+
+## 자주 쓰는 확인
+
+```bash
+kubectl -n coupon get pods -o wide
+kubectl -n coupon logs deploy/coupon-api --tail=50
+kubectl -n coupon exec postgres-0 -c postgres -- psql -U coupon -c "select event_id, count(*) from coupon group by event_id;"
+kubectl -n coupon exec redis-0 -c redis -- redis-cli GET "coupon:{1}:stock"
+kubectl -n kafka exec coupon-kafka-dual-role-0 -- bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group coupon-consumer
+```
+
+- 흐름 로그 켜기: `kubectl -n coupon set env deployment/coupon-api LOGGING_LEVEL_COM_COUPON=DEBUG` (끄기: `LOGGING_LEVEL_COM_COUPON-`). Deployment가 재시작된다.
+- 부하 테스트 중에는 DEBUG를 끈다.
+
+## 배치 기록 (M5 장애 실습 참고)
+
+local-path 볼륨은 노드 디스크에 있어서, 아래 Pod는 처음 배치된 노드를 떠날 수 없다.
+
+| Pod | 노드 |
+|---|---|
+| postgres-0 | lima-worker-2 |
+| coupon-kafka-dual-role-0 (broker 0) | lima-worker-1 |
+| coupon-kafka-dual-role-1, -2 (broker 1, 2) | lima-worker-2 |
+
+worker-2가 내려가면 PostgreSQL과 Kafka controller 과반(2/3)이 함께 멈춘다.

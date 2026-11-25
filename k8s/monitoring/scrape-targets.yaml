@@ -1,0 +1,57 @@
+# Prometheus가 무엇을 수집할지. prometheus-operator가 이 리소스를 읽어 Prometheus 설정을 만든다.
+# ServiceMonitor: Service를 찾아 그 뒤의 Pod들을 수집 / PodMonitor: Pod를 직접 찾아 수집
+
+# coupon-api, coupon-consumer (Pod 4개)
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: coupon-apps
+  namespace: coupon
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: coupon
+  endpoints:
+    - port: http
+      path: /actuator/prometheus
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: coupon-postgres
+  namespace: coupon
+spec:
+  selector:
+    matchLabels:
+      app: postgres
+  endpoints:
+    - port: metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: coupon-redis
+  namespace: coupon
+spec:
+  selector:
+    matchLabels:
+      app: redis
+  endpoints:
+    - port: metrics
+      interval: 15s
+---
+# Strimzi kafka-exporter: consumer lag, 토픽별 offset (Service가 없어 Pod를 직접 찾는다)
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: kafka-exporter
+  namespace: kafka
+spec:
+  selector:
+    matchLabels:
+      strimzi.io/name: coupon-kafka-kafka-exporter
+  podMetricsEndpoints:
+    - port: tcp-prometheus
+      interval: 15s
