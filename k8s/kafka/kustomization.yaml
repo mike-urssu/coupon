@@ -1,0 +1,9 @@
+# Strimzi가 관리하는 Kafka 클러스터와 토픽 (Strimzi operator 설치 후 적용)
+#   helm install strimzi oci://quay.io/strimzi-helm/strimzi-kafka-operator --version 1.3.1 -n kafka --create-namespace
+#   kubectl apply -k k8s/kafka
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kafka
+resources:
+  - kafka.yaml
+  - topics.yaml

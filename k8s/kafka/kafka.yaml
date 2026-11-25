@@ -1,0 +1,69 @@
+# 노드 풀: 같은 역할과 사양을 가진 Kafka 노드 묶음.
+# 메모리 한계(cp-1은 여유 없음, 워커 2대)로 controller와 broker를 한 노드에서 겸한다(dual-role).
+# 실무에서는 controller 전용 노드를 따로 두는 경우가 많다.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: dual-role
+  labels:
+    strimzi.io/cluster: coupon-kafka
+spec:
+  replicas: 3
+  roles:
+    - controller     # KRaft 메타데이터 합의 (과반 2/3이 살아 있어야 클러스터가 동작)
+    - broker         # 메시지 저장과 전달
+  storage:
+    type: persistent-claim
+    size: 5Gi
+    deleteClaim: false   # Kafka 리소스를 지워도 데이터(PVC)는 남긴다
+  resources:
+    requests: { cpu: 200m, memory: 1Gi }
+    limits: { memory: 1536Mi }
+  jvmOptions:
+    "-Xms": 512m
+    "-Xmx": 512m
+  template:
+    pod:
+      affinity:
+        # 가능하면 노드를 나눠 배치한다. 워커가 2대라 결국 2+1이 된다.
+        # 2대가 있는 워커가 죽으면 controller 과반을 잃어 Kafka가 멈춘다 (M5 장애 실습 주제).
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    strimzi.io/cluster: coupon-kafka
+                    strimzi.io/pool-name: dual-role
+---
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: coupon-kafka
+spec:
+  kafka:
+    version: 4.3.2
+    listeners:
+      # 클러스터 내부 전용, 평문. 접속 주소: coupon-kafka-kafka-bootstrap.kafka.svc:9092
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+    config:
+      # 내부 토픽(consumer offset, 트랜잭션)도 3벌 복제
+      offsets.topic.replication.factor: 3
+      transaction.state.log.replication.factor: 3
+      transaction.state.log.min.isr: 2
+      default.replication.factor: 3
+      # acks=all 쓰기가 성공하려면 최소 2개 복제본에 기록돼야 한다 → broker 1대가 죽어도 쓰기 가능
+      min.insync.replicas: 2
+      # 토픽은 KafkaTopic 리소스로만 만든다 (오타나 기본값 토픽이 생기지 않게)
+      auto.create.topics.enable: false
+  entityOperator:
+    topicOperator: {}    # KafkaTopic 리소스 → 실제 토픽 동기화
+    userOperator: {}
+  # consumer lag, 토픽 offset 지표 (Grafana의 lag/DLT 패널, DLT 알람이 사용)
+  kafkaExporter:
+    topicRegex: ".*"
+    groupRegex: ".*"
