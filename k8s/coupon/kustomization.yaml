@@ -7,7 +7,7 @@ resources: []   # Task 3에서 Deployment, Service, Ingress 추가
 images:
   - name: coupon-api
     newName: ghcr.io/mike-urssu/coupon-api
-    newTag: initial
+    newTag: 4ab8082
   - name: coupon-consumer
     newName: ghcr.io/mike-urssu/coupon-consumer
-    newTag: initial
+    newTag: 4ab8082
