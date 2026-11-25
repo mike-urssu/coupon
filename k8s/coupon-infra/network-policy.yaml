@@ -1,0 +1,18 @@
+# PostgreSQL과 Redis에는 인증이 약하거나 없으므로(Redis 무인증), 접근할 수 있는 Pod를 제한한다.
+# 허용: 같은 coupon 네임스페이스의 Pod(앱), monitoring 네임스페이스(Prometheus 지표 수집)
+# 그 외 네임스페이스에서 오는 연결은 Calico가 막는다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: datastore-ingress
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [postgres, redis] }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring

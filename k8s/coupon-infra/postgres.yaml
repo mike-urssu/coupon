@@ -1,0 +1,84 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels:
+    app: postgres
+spec:
+  selector:
+    app: postgres
+  ports:
+    - name: postgres
+      port: 5432
+    - name: metrics          # postgres-exporter (Prometheus 수집용)
+      port: 9187
+---
+# StatefulSet: Pod 이름(postgres-0)과 볼륨이 재시작 후에도 그대로 유지된다
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - name: POSTGRES_DB
+              value: coupon
+            - name: POSTGRES_USER
+              value: coupon
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: postgres-credentials, key: password }
+            # 볼륨 루트에는 lost+found 등이 생길 수 있어 하위 디렉터리를 데이터 경로로 쓴다
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - name: postgres
+              containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "coupon", "-d", "coupon"]
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 1Gi }
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+        # 같은 Pod 안이라 localhost로 DB에 붙어 지표(TPS, 커넥션 수 등)를 노출한다
+        - name: exporter
+          image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
+          env:
+            - name: DATA_SOURCE_URI
+              value: localhost:5432/coupon?sslmode=disable
+            - name: DATA_SOURCE_USER
+              value: coupon
+            - name: DATA_SOURCE_PASS
+              valueFrom:
+                secretKeyRef: { name: postgres-credentials, key: password }
+          ports:
+            - name: metrics
+              containerPort: 9187
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 64Mi }
+  # Pod마다 PVC를 자동으로 만든다 (data-postgres-0). StorageClass는 기본값 local-path
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi
