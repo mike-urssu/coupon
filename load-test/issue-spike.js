@@ -12,7 +12,7 @@
 import http from 'k6/http';
 import exec from 'k6/execution';
 import { Counter } from 'k6/metrics';
-import { textSummary } from 'https://jslib.k6.io/k6-summary/0.1.0/index.js';
+import { textSummary } from './lib/k6-summary-0.1.0.js';   // 레포에 포함 (원격 import는 실행마다 다운로드)
 
 const BASE_URL = __ENV.BASE_URL || 'http://172.30.1.78:30080';
 const MODE = __ENV.MODE || 'redis';                 // redis = A 방식(/issue), db = C 방식(/issue-db)
