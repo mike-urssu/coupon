@@ -58,7 +58,7 @@ return n'
     N=$(redis EVAL "$LUA" 2 "$SET_KEY" "$STOCK_KEY" $BATCH)
     APPLIED=$((APPLIED + N))
   done < <(xargs -n 500 echo < "$TMP/db_only")
-  echo "   반영 $APPLIED명, 재고 → $(redis GET "$STOCK_KEY")"
+  echo "   반영 ${APPLIED}명, 재고 → $(redis GET "$STOCK_KEY")"
 fi
 
 if [ -s "$TMP/redis_only" ]; then
