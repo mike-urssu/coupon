@@ -119,3 +119,38 @@ Drill 3에서 남은 두 가지를 확인하려고 다시 했다. 변경: `SPRIN
 **배운 점**
 - fail-closed는 "빨리" 실패해야 의미가 있다. 느리게 실패하면 요청 스레드와 클라이언트 연결이 묶여 장애가 다른 곳으로 번진다. 외부 의존성(Redis, Kafka, DB)마다 타임아웃을 명시한다.
 - Redis 유실은 DB를 기준으로 재구성할 수 있다. 단, 재구성 순서(상태를 다 만든 뒤 마지막에 "열림" 표시)가 정합성을 결정한다.
+
+## Drill 4: worker-2 drain (event 47)
+
+**가설:** api, consumer는 worker-1로 옮겨 간다. postgres-0과 broker 1/2는 볼륨이 worker-2에 묶여 `Pending`이 되고, Kafka PDB가 두 번째 broker의 eviction을 막아 drain이 멈춘다. DB가 없어도 A 방식은 계속 200을 주고, consumer lag이 쌓인다. 일부 메시지는 DLT로 가지만 DB 커넥션 대기(30초) 때문에 소수일 것이다.
+
+**주입:** `kubectl drain lima-worker-2 --ignore-daemonsets --delete-emptydir-data --timeout=180s`
+
+**drain이 쫓아낸 Pod:** traefik, coupon-api 1, coupon-consumer 1, postgres-0, broker 1, prometheus, prometheus-operator, local-path-provisioner. broker 2는 `Cannot evict pod as it would violate the pod's disruption budget`로 5초마다 거부됐다.
+
+**결과**
+
+| 항목 | 값 |
+|---|---|
+| 요청 | 46,844건, **ISSUED 43,753** / DUPLICATE 2,211 |
+| k6 연결 오류 (`status_network`) | **847** (연결 대기 최대 8.78s, k6 10초 타임아웃) |
+| 기타 5xx | 33 |
+| 적체 | VU 최대 1,311, dropped 1,157 |
+| consumer lag | DB 복구 후 최대 약 5K → 0 |
+| DLT | **0** |
+| verify | **PASS** (replay 없이). 200을 받은 43,753건이 모두 DB에 있다 |
+
+**가설대로 된 것**
+- PDB가 broker 2의 eviction을 막아 Kafka는 2/3(broker 0, 2)으로 계속 동작했다.
+- PostgreSQL이 멈춘 동안에도 A 방식은 계속 발급했다. 요청 경로에 DB가 없기 때문이다.
+- DLT로 간 메시지는 없었다. consumer가 커넥션을 30초씩 기다리며 재시도하는 사이 DB가 돌아왔고, 밀린 메시지는 lag으로 쌓였다가 모두 저장됐다.
+
+**예상하지 못한 것**
+1. **Traefik이 1개뿐이었고 worker-2에 있었다.** 옮겨 가는 동안 NodePort 뒤에 받아 줄 Pod가 없어 연결이 8~10초씩 묶였다 (`status_network` 847, VU 1,311). 외부 입구가 단일 장애점이었다.
+2. **Prometheus가 worker-2에 있었다.** local-path 볼륨 때문에 다른 노드로 가지 못하고 멈춰, 장애 구간의 지표가 비었다 (Grafana에 구멍). 장애가 났을 때 모니터링도 같이 죽었다.
+3. **`replay-dlt.sh`가 동작하지 않았다.** Kafka 4.3 콘솔 도구가 옵션 사용 중단 경고를 표준 출력에 찍어, 스크립트가 경고 문장을 DLT 메시지 1건으로 읽고 재발행에 실패했다. 이번에는 DLT가 비어 있어 피해가 없었지만, 실제 장애였다면 복구가 실패했다. 새 옵션(`--formatter-property` 등)으로 고치고 Drill 4b에서 실제 메시지로 검증한다.
+
+**배운 점**
+- 서비스의 상태 저장 구성 요소(DB, Kafka)뿐 아니라 **입구(Traefik)와 관측(Prometheus)도 장애 영역**이다. 입구는 replica 2개 이상으로 노드에 나눠 두고, 모니터링은 서비스와 다른 장애 영역에 둔다.
+- PodDisruptionBudget은 drain 같은 "계획된 중단"에서 Kafka의 과반을 지켜 줬다. 대신 drain이 끝나지 않는다. 볼륨이 노드에 묶인 구성(local-path)에서는 노드 유지보수 자체가 어렵다.
+- **한 번도 실제로 돌려 보지 않은 runbook은 믿을 수 없다.**
