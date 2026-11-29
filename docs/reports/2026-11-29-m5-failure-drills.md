@@ -154,3 +154,22 @@ Drill 3에서 남은 두 가지를 확인하려고 다시 했다. 변경: `SPRIN
 - 서비스의 상태 저장 구성 요소(DB, Kafka)뿐 아니라 **입구(Traefik)와 관측(Prometheus)도 장애 영역**이다. 입구는 replica 2개 이상으로 노드에 나눠 두고, 모니터링은 서비스와 다른 장애 영역에 둔다.
 - PodDisruptionBudget은 drain 같은 "계획된 중단"에서 Kafka의 과반을 지켜 줬다. 대신 drain이 끝나지 않는다. 볼륨이 노드에 묶인 구성(local-path)에서는 노드 유지보수 자체가 어렵다.
 - **한 번도 실제로 돌려 보지 않은 runbook은 믿을 수 없다.**
+
+## Drill 4b: DLT 재처리 실제 검증 (event 46)
+
+**목적:** Drill 4에서 고친 `replay-dlt.sh`가 실제 DLT 메시지를 처리하는지 확인한다.
+
+**주입:** `kafka-console-producer.sh`로 `coupon.issued.DLT`에 테스트 메시지 1건(`userId=dlt-test-1`, key와 값은 탭으로 구분)을 넣었다. consumer가 DB 저장에 실패해 DLT로 보낸 상황을 흉내 낸다.
+
+**결과**
+
+| 단계 | 결과 |
+|---|---|
+| `replay-dlt.sh` 1회차 | 메시지를 `coupon.issued`로 재발행했다. consumer가 DB에 저장했다 (DB 48 → 49명) |
+| `replay-dlt.sh` 2회차 | `읽은 메시지 = 0`. 이미 처리한 메시지를 다시 처리하지 않았다 (consumer group offset) |
+| `reconcile-redis.sh 46` | DB에만 있는 사용자 1명(`dlt-test-1`)을 Redis Set에 추가했다. 재고 52 → 51 |
+| `verify.sh redis 46` | **PASS**. DB 49 = issued_quantity 49 = Redis Set 49, Redis 재고 51 = 100 - 49 |
+
+**배운 점**
+- DLT 복구 절차는 `replay-dlt.sh` → `reconcile-redis.sh` → `verify.sh` 순서로 동작한다. 재처리는 DB를 바꾸지만 Redis는 바꾸지 않으므로, reconcile 단계가 빠지면 verify가 FAIL한다.
+- `verify.sh`의 `DLT 누적 메시지`는 토픽에 남은 누적값이라 재처리 후에도 1로 남는다. 알람(`CouponDltMessages`)은 5분 증가량(`increase`) 기준이라 새 메시지가 없으면 5분 뒤 꺼진다.
