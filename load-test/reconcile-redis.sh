@@ -10,9 +10,13 @@
 # 처리:
 #  - DB에만 있는 사용자: Set에 추가하고 재고를 1씩 줄인다. 사용자마다 "SADD가 새로 추가했을 때만 DECR"을
 #    Lua로 원자적으로 실행하므로, 발급 트래픽이 흐르는 중에 실행해도 같은 사용자를 두 번 빼지 않는다.
-#  - Redis에만 있는 사용자: 200을 받았지만 DB에 없는 발급이다. 자동으로 고치지 않고 보고만 한다
-#    (DLT 확인 → replay-dlt.sh가 먼저다).
+#  - Redis에만 있는 사용자: 두 경우가 있다. 기본은 보고만 한다.
+#    (a) 200을 받았지만 메시지가 DLT로 갔다: replay-dlt.sh가 먼저다.
+#    (b) 에러 응답을 받았지만 Redis에는 발급으로 남았다 (M5 Drill 5: Lua 실행 후 응답 타임아웃 추정).
+#        k6 ISSUED = DB 쿠폰 수이고 DLT가 늘지 않았다면 (b)다. REMOVE_REDIS_ONLY=1로 rollback.lua와 같은
+#        "SREM이 지웠을 때만 INCR"을 실행해 Set에서 빼고 재고를 돌려준다.
 set -euo pipefail
+REMOVE_REDIS_ONLY=${REMOVE_REDIS_ONLY:-0}
 ID=${1:?"사용: bash load-test/reconcile-redis.sh <EVENT_ID>"}
 STOCK_KEY="coupon:{$ID}:stock"
 SET_KEY="coupon:{$ID}:issued"
@@ -61,8 +65,23 @@ return n'
   echo "   반영 ${APPLIED}명, 재고 → $(redis GET "$STOCK_KEY")"
 fi
 
-if [ -s "$TMP/redis_only" ]; then
-  echo "== 주의: Redis에만 있는 사용자 (200을 받았지만 DB에 없음). DLT를 확인하고 replay-dlt.sh를 먼저 실행하세요"
+if [ -s "$TMP/redis_only" ] && [ "$REMOVE_REDIS_ONLY" = 1 ]; then
+  echo "== Redis에만 있는 사용자를 Set에서 빼고 재고 반환 (재고 $(redis GET "$STOCK_KEY")에서)"
+  head -5 "$TMP/redis_only" | sed 's/^/   /'
+  LUA='local n = 0
+for _, u in ipairs(ARGV) do
+  if redis.call("SREM", KEYS[1], u) == 1 then redis.call("INCR", KEYS[2]); n = n + 1 end
+end
+return n'
+  REMOVED=0
+  while read -r BATCH; do
+    # shellcheck disable=SC2086
+    N=$(redis EVAL "$LUA" 2 "$SET_KEY" "$STOCK_KEY" $BATCH)
+    REMOVED=$((REMOVED + N))
+  done < <(xargs -n 500 echo < "$TMP/redis_only")
+  echo "   제거 ${REMOVED}명, 재고 → $(redis GET "$STOCK_KEY")"
+elif [ -s "$TMP/redis_only" ]; then
+  echo "== 주의: Redis에만 있는 사용자 (200을 받았지만 DB에 없음). DLT를 확인하고 replay-dlt.sh를 먼저 실행하세요. 에러 응답을 받은 경우면 REMOVE_REDIS_ONLY=1"
   head -5 "$TMP/redis_only" | sed 's/^/   /'
 fi
 echo "== 완료. verify.sh로 확인하세요"

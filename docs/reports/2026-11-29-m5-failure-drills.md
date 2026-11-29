@@ -173,3 +173,43 @@ Drill 3에서 남은 두 가지를 확인하려고 다시 했다. 변경: `SPRIN
 **배운 점**
 - DLT 복구 절차는 `replay-dlt.sh` → `reconcile-redis.sh` → `verify.sh` 순서로 동작한다. 재처리는 DB를 바꾸지만 Redis는 바꾸지 않으므로, reconcile 단계가 빠지면 verify가 FAIL한다.
 - `verify.sh`의 `DLT 누적 메시지`는 토픽에 남은 누적값이라 재처리 후에도 1로 남는다. 알람(`CouponDltMessages`)은 5분 증가량(`increase`) 기준이라 새 메시지가 없으면 5분 뒤 꺼진다.
+
+## Drill 5: HPA 확장과 축소 (event 48, 49)
+
+**목적:** 부하가 오면 coupon-api가 CPU 70% 기준으로 2 → 4개로 늘고, 부하가 끝나면 다시 2개로 줄어드는지 확인한다.
+
+**부하:** `WARMUP=0 RATE=800 DURATION=5m STOCK=1000000 bash load-test/run.sh redis`를 2회 실행했다. 맥미니 CPU는 평균 84.7%로 측정이 유효했다.
+
+**결과**
+
+| 항목 | 1회차 (event 48) | 2회차 (event 49) |
+|---|---|---|
+| 확장 | 시작 직후 CPU 328%/70% → 같은 분 안에 4개. 새 Pod는 Ready까지 약 31초 | 같음 |
+| 축소 | 부하 종료 후 stabilization 60초 뒤 2개 | 같음 |
+| ISSUED / DUPLICATE | 227,952 / 11,329 | 228,023 / 11,514 |
+| ERROR (5xx) | **53** | 0 |
+| p99 | 1.65s | 137ms |
+| consumer lag 최대 | 약 108K | 약 23K/파티션 |
+| verify | **FAIL**: Redis 228,002명, DB 227,952명 | PASS |
+
+**1회차 FAIL: 에러를 받았는데 Redis에는 발급으로 남은 50명**
+- DB 수는 k6 ISSUED와 정확히 같고, DLT도 늘지 않았다. 200을 받은 발급은 모두 저장됐다.
+- Redis 안에서는 Set과 재고가 서로 맞았다 (771,998 = 1,000,000 - 228,002). Lua는 실행됐는데 응답은 실패한 요청이다.
+- 사용자 입장에서는 에러를 받고 다시 요청하면 DUPLICATE가 나와 쿠폰을 영영 받지 못한다. Drill 2(DB > Redis)와 반대 방향이고, 사용자 피해가 있는 쪽이다.
+
+**원인 (가설, 로그 미확인)**
+- `RedisIssueService.decide()`는 `tryIssue`에서 `DataAccessException`이 나면 rollback 없이 ERROR를 반환한다.
+- 확장 직후 새 Pod와 기존 Pod가 CPU 포화 상태였다 (p99 1.65s). Lua가 Redis에서는 실행됐지만 응답이 클라이언트 타임아웃(500ms, Drill 3b에서 설정)을 넘었을 수 있다. 앱은 결과를 모르니 ERROR를 내고 끝난다.
+- 에러를 낸 Pod는 축소 때 삭제돼 로그가 사라졌다. 2회차는 Pod 로그를 10초마다 파일로 저장하며 돌렸지만 에러가 재현되지 않았다. 1회차는 직전 Drill 뒤 처음 늘어난 Pod였고, 2회차는 그보다 덜 차가운 상태였던 것으로 보인다.
+
+**복구:** `reconcile-redis.sh`에 `REMOVE_REDIS_ONLY=1` 옵션을 추가했다. Redis에만 있는 사용자를 Set에서 빼고 재고를 돌려준다. rollback.lua처럼 "SREM이 지웠을 때만 INCR"이라 두 번 실행해도 안전하다. k6 ISSUED = DB이고 DLT가 늘지 않은 경우에만 쓴다.
+
+**배운 점**
+- HPA는 계획대로 동작했다. 확장에는 Pod 준비 약 30초가 걸리고, 그동안 기존 Pod가 포화를 버텨야 한다.
+- **타임아웃은 "실패"가 아니라 "결과를 모름"이다.** Drill 3b에서 Redis 타임아웃을 줄여 응답 지연은 잡았지만, 대신 "실행됐는지 모르는" 요청이 생겼다. Kafka 발행(Drill 2)과 같은 종류의 문제가 Redis 쪽에도 있다.
+- 장애 원인을 남기려면 로그가 Pod 수명보다 오래 살아야 한다. 로그 중앙화가 필요하다.
+- HPA는 api에만 걸려 있다. consumer(DB 저장 초당 약 350건)는 발급 속도(초당 약 760건)를 따라가지 못해 lag이 쌓였다. 부하가 끝난 뒤 따라잡았지만, 쿠폰이 DB에 보이기까지 수 분이 걸렸다.
+
+**후속 과제**
+- `tryIssue` 타임아웃 처리: 타임아웃이면 rollback을 시도하는 방법이 있다. 다만 원래 결과가 DUPLICATE였다면 정당한 발급자를 지우게 된다. 요청 ID로 Lua 결과를 기록해 두고 다시 조회하는 방식 등을 검토해야 한다.
+- consumer 확장 (파티션 6개까지) 또는 배치 저장.
