@@ -87,3 +87,49 @@ local-path 볼륨은 노드 디스크에 있어서, 아래 Pod는 처음 배치�
 | coupon-kafka-dual-role-1, -2 (broker 1, 2) | lima-worker-2 |
 
 worker-2가 내려가면 PostgreSQL과 Kafka controller 과반(2/3)이 함께 멈춘다.
+
+## Runbook: 장애 후 복구
+
+M5 장애 실습에서 검증한 절차다 (`docs/reports/2026-11-29-m5-failure-drills.md`).
+
+### Redis 재시작으로 발급이 503으로 멈췄을 때
+
+증상: api 로그 `stock key missing, failing closed`, Grafana `redis ERROR` 급증. 의도한 fail-closed 동작이다 (초과 발급 대신 발급 중단).
+
+```bash
+kubectl -n coupon exec redis-0 -c redis -- redis-cli DBSIZE     # 0이면 키 유실
+bash load-test/reseed-redis.sh <EVENT_ID>                        # 진행 중인 이벤트마다
+bash load-test/verify.sh redis <EVENT_ID>
+```
+
+재적재는 consumer lag 0 확인 → 발급자 Set → 재고 키 순서로 한다. 이유는 스크립트 주석에 있다.
+
+### DLT에 메시지가 쌓였을 때 (CouponDltMessages 알람)
+
+증상: Grafana `DLT 적재` > 0, consumer 로그 `retries exhausted, sending to DLT`.
+
+```bash
+kubectl -n coupon logs deploy/coupon-consumer --tail=50 | grep -E 'DLT|over capacity|unknown event'
+# 원인(DB 장애 등)이 해소됐는지 확인한 뒤
+bash load-test/replay-dlt.sh
+bash load-test/verify.sh redis <EVENT_ID>
+```
+
+`over capacity`(상한 초과)로 간 메시지는 재처리해도 다시 DLT로 간다. 이 경우는 Redis 판정과 DB가 어긋난 것이므로 원인부터 조사한다.
+
+### 노드를 drain한 뒤
+
+```bash
+kubectl uncordon <노드>
+kubectl get pods -A | grep -v Running      # Pending이 사라질 때까지
+```
+
+local-path 볼륨을 쓰는 Pod(postgres-0, Kafka broker)는 원래 노드가 돌아올 때까지 `Pending`이다.
+
+### HPA
+
+```bash
+kubectl -n coupon get hpa                 # TARGETS: 현재 CPU% / 70%, REPLICAS
+```
+
+HPA를 처음 적용할 때 Deployment에서 `replicas`가 빠지면서 api가 잠깐 1개로 줄었다가 HPA가 2개로 되돌린다. 정상이다.

@@ -51,7 +51,11 @@ const counters = {
   NOT_OPEN: new Counter('result_not_open'),
   ERROR: new Counter('result_error'),          // 503: Redis/Kafka 장애로 fail-closed
 };
-const other = new Counter('result_other');       // 본문이 없거나 예상 밖 (k6 오류, 404 등)
+// 위 결과가 아닌 응답은 상태 코드로 나눈다 (장애 중 원인을 구분하려고)
+const statusNetwork = new Counter('status_network');   // 상태 0: 연결 실패, 연결 끊김, k6 타임아웃(10초)
+const status5xx = new Counter('status_5xx_other');      // 503 외 5xx: 앱 500, Traefik 502/504 등
+const status4xx = new Counter('status_4xx_other');      // 404(EVENT_NOT_FOUND), 400 등
+const other = new Counter('result_other');              // 그 밖에 예상하지 못한 응답
 
 const url = `${BASE_URL}/events/${EVENT_ID}/${MODE === 'db' ? 'issue-db' : 'issue'}`;
 
@@ -65,7 +69,12 @@ export default function () {
   });
   let result = null;
   try { result = res.json('result'); } catch (e) { /* 본문 없음 */ }
-  (counters[result] || other).add(1);
+  const counter = counters[result];
+  if (counter) counter.add(1);
+  else if (res.status === 0) statusNetwork.add(1);
+  else if (res.status >= 500) status5xx.add(1);
+  else if (res.status >= 400) status4xx.add(1);
+  else other.add(1);
 }
 
 export function handleSummary(data) {

@@ -8,6 +8,7 @@ resources:
   - coupon-api.yaml
   - coupon-consumer.yaml
   - ingress.yaml
+  - hpa.yaml
 # 두 앱 공통 접속 정보. 이름 뒤에 내용 해시가 붙어(coupon-common-xxxx), 값을 바꾸면 Deployment가 자동으로 재시작된다.
 configMapGenerator:
   - name: coupon-common

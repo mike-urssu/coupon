@@ -21,7 +21,7 @@ metadata:
     app: coupon-api
     app.kubernetes.io/part-of: coupon
 spec:
-  replicas: 2
+  # replicas는 HPA(hpa.yaml)가 관리한다 (min 2, max 4)
   selector:
     matchLabels:
       app: coupon-api

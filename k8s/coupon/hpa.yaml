@@ -1,0 +1,25 @@
+# coupon-api 자동 확장. metrics-server가 수집한 CPU 사용률을 기준으로 Pod 수를 조절한다.
+# 사용률 = 실제 CPU 사용량 / requests(250m). 평균이 70%를 넘으면 늘리고, 내려가면 줄인다.
+# Deployment의 replicas는 지웠다. 남겨 두면 kubectl apply -k 할 때마다 HPA가 늘린 수가 되돌아간다.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: coupon-api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: coupon-api
+  minReplicas: 2
+  maxReplicas: 4          # 워커 2대 메모리 기준 (Pod당 limit 768Mi)
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      # 부하가 끝나도 60초는 지켜본 뒤 줄인다 (기본 300초를 실습용으로 짧게)
+      stabilizationWindowSeconds: 60
