@@ -104,6 +104,17 @@ bash load-test/verify.sh redis <EVENT_ID>
 
 재적재는 consumer lag 0 확인 → 발급자 Set → 재고 키 순서로 한다. 이유는 스크립트 주석에 있다.
 
+### verify에서 Redis와 DB가 다를 때 (Kafka 장애 후)
+
+증상: `Redis 발급자 수 != DB 쿠폰 수`. Kafka 장애 중 발행이 타임아웃(503 + 보상)됐지만 메시지가 실제로 전달된 경우다.
+
+```bash
+bash load-test/reconcile-redis.sh <EVENT_ID>      # DB에만 있는 사용자를 Redis에 반영 (발급 중에도 안전)
+bash load-test/verify.sh redis <EVENT_ID>
+```
+
+Redis에만 있는 사용자(200을 받았지만 DB에 없음)는 자동으로 고치지 않는다. DLT를 먼저 확인한다.
+
 ### DLT에 메시지가 쌓였을 때 (CouponDltMessages 알람)
 
 증상: Grafana `DLT 적재` > 0, consumer 로그 `retries exhausted, sending to DLT`.
