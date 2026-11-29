@@ -3,7 +3,7 @@
 # 사용:
 #   닫힌 모델: bash load-test/run.sh <redis|db> [VUS=200] [ITERATIONS=100000]
 #   열린 모델: RATE=800 bash load-test/run.sh <redis|db>     (초당 800건 × DURATION, 기본 2m)
-#   STOCK(기본 10000), WARMUP(기본 2000), DURATION, MAX_VUS(기본 2000), BASE_URL 환경 변수로 바꿀 수 있다.
+#   STOCK(기본 10000), WARMUP(기본 2000, 0이면 생략), DURATION, MAX_VUS(기본 2000), BASE_URL 환경 변수로 바꿀 수 있다.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -26,11 +26,18 @@ new_event() {
 }
 
 # 워밍업: JIT 컴파일, 커넥션 풀, 이벤트 캐시를 데운다. 결과는 버린다.
-echo "== 워밍업 ${WARMUP}건 (mode=$MODE)"
-W=$(new_event "warmup-$MODE" "$WARMUP")
-k6 run -q -e MODE="$MODE" -e EVENT_ID="$W" -e VUS=50 -e ITERATIONS="$WARMUP" -e QUIET=1 \
-  -e BASE_URL="$BASE_URL" load-test/issue-spike.js > /dev/null
-sleep 5
+# 성능 측정이 아닌 장애 실습에서는 WARMUP=0으로 건너뛴다.
+if [ "$WARMUP" -gt 0 ]; then
+  echo "== 워밍업 ${WARMUP}건 (mode=$MODE). 정상이면 20초 안에 끝난다. 오래 걸리면 클러스터 상태를 먼저 확인"
+  W=$(new_event "warmup-$MODE" "$WARMUP")
+  START=$(date +%s)
+  k6 run -q -e MODE="$MODE" -e EVENT_ID="$W" -e VUS=50 -e ITERATIONS="$WARMUP" -e QUIET=1 \
+    -e BASE_URL="$BASE_URL" load-test/issue-spike.js > /dev/null
+  echo "   워밍업 완료: $(( $(date +%s) - START ))초"
+  sleep 5
+else
+  echo "== 워밍업 생략 (WARMUP=0)"
+fi
 
 ID=$(new_event "m4-$MODE" "$STOCK")
 if [ -n "$RATE" ]; then

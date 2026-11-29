@@ -18,7 +18,7 @@
 
 ## Global Constraints
 
-- 실습 중 부하: `RATE=200 DURATION=4m STOCK=60000 bash load-test/run.sh redis` (A 방식). 재고가 4분 내내 남아 있어야 발급 경로(Redis → Kafka → consumer → DB)가 계속 동작한다. 200 × 240초 = 48,000건 < 60,000
+- 실습 중 부하: `WARMUP=0 RATE=200 DURATION=4m STOCK=60000 bash load-test/run.sh redis` (A 방식, 장애 실습이라 워밍업 생략). 재고가 4분 내내 남아 있어야 발급 경로(Redis → Kafka → consumer → DB)가 계속 동작한다. 200 × 240초 = 48,000건 < 60,000
 - 장애는 부하 시작 후 약 1분 뒤에 주입한다 (안정 상태를 먼저 확인)
 - 배치 (`k8s/README.md`): worker-1 = broker 0, redis-0 / worker-2 = broker 1, 2, postgres-0
 - 정합성 기준(필수): 실습이 끝나고 복구한 뒤 `verify.sh` PASS. 특히 **초과 발급 0**은 어떤 장애에서도 지켜져야 한다
