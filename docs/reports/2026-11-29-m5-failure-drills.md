@@ -5,6 +5,38 @@
 - 장애 주입: 본 측정 시작 약 1분 후
 - 결과 파일: `load-test/results/redis-r200-<event id>.json`
 
+## 요약
+
+| Drill | 장애 | 사용자 영향 | 정합성 | 핵심 발견 |
+|---|---|---|---|---|
+| 1 | Kafka broker 1대 삭제 | 없음 (max 496ms) | PASS | RF 3 + `min.insync.replicas=2`가 broker 1대 장애를 숨긴다 |
+| 2 | Kafka broker 2대 삭제 | 503 5.5%, p99 2.81s | FAIL → reconcile → PASS | 발행 타임아웃은 "결과 모름". 503을 받은 2명이 DB에 저장됐다 |
+| 3 | Redis 재시작 (키 유실) | 503, p99 4.34s, 최대 10s | PASS | Redis 명령 타임아웃 기본 60초 때문에 "느리게 실패"했다 |
+| 3b | 같음 + 타임아웃 500ms, 부하 중 재적재 | 503, p99 108ms | PASS | 빠른 실패. "Set 먼저, 재고 키 마지막" 순서로 재적재 중에도 중복 0 |
+| 4 | worker-2 drain | 연결 오류 847, DB 중단 중에도 발급 계속 | PASS | 입구(Traefik 1개)와 Prometheus가 단일 장애점. PDB가 drain을 막았다 |
+| 4b | DLT 메시지 재처리 | 없음 | PASS | `replay-dlt.sh` → `reconcile-redis.sh` → `verify.sh` 복구 절차 검증 |
+| 5 | HPA 확장/축소 (800 req/s) | 1회차 ERROR 53, p99 1.65s | 1회차 FAIL → reconcile → PASS | 확장은 정상. Redis 타임아웃 후 "에러인데 Redis에는 발급"된 50명 |
+
+**전체 결론**
+- **200을 받은 발급은 모든 drill에서 DB에 남았다.** 초과 발급과 중복 발급은 한 번도 없었다. DB 상한과 유니크 제약이 최종 방어선 역할을 했다.
+- 어긋남은 모두 **타임아웃의 "결과 모름"**에서 나왔다. Drill 2는 Kafka 발행, Drill 5는 Redis Lua였고, 방향은 서로 반대였다 (DB > Redis, Redis > DB). 둘 다 `reconcile-redis.sh`로 DB 기준 복구가 됐다.
+- 클러스터 쪽 약점은 상태 저장 서비스보다 **입구와 관측**이었다 (Traefik 1개, Prometheus가 서비스와 같은 노드).
+- runbook은 실제로 돌려 봐야 믿을 수 있다. `replay-dlt.sh`는 처음 실행했을 때 동작하지 않았다.
+
+## 후속 과제
+
+| 우선 | 과제 | 근거 |
+|---|---|---|
+| 높음 | Redis `tryIssue` 타임아웃의 결과 불명 처리 (요청 ID로 Lua 결과를 기록하고 재조회 등) | Drill 5 |
+| 높음 | Traefik replica 2개 이상, 노드 분산 | Drill 4 |
+| 높음 | 로그 중앙화 (Loki 등), 반복 예외의 스택 트레이스 축약 | Drill 2, 5 (원인 로그가 회전, Pod 삭제로 사라짐) |
+| 중간 | 모니터링을 서비스와 다른 장애 영역에 배치 | Drill 4 |
+| 중간 | consumer 확장 (파티션 6개까지) 또는 배치 저장 | Drill 5 (저장 초당 약 350건 < 발급 초당 약 760건) |
+| 중간 | 보상 중 Redis 예외가 500으로 나가는 경로 정리 (모두 503) | Drill 3b, 4의 기타 5xx |
+| 중간 | 주기적 reconcile 또는 불일치 알람 | Drill 2, 5 |
+| 낮음 | Kafka broker 배치 2+1 → 노드 3대 분산, local-path 대신 노드 이동 가능한 스토리지 | Drill 2, 4 |
+| 낮음 | rollback.lua 재고 키 없을 때 INCR 가드, pod별 시계 차이(Redis TIME), k6 워밍업 지연 원인, C 방식 장애 probe | M1 리뷰, M4 |
+
 ## Drill 1: Kafka broker 1대 장애 (event 38)
 
 **가설:** broker 0(worker-1)을 죽여도 남은 2대로 `min.insync.replicas=2`가 충족돼 쓰기가 계속된다. 리더가 바뀌는 동안 일부 요청은 3초 발행 타임아웃으로 503 + Redis 보상이 될 수 있다.
@@ -202,7 +234,7 @@ Drill 3에서 남은 두 가지를 확인하려고 다시 했다. 변경: `SPRIN
 - 확장 직후 새 Pod와 기존 Pod가 CPU 포화 상태였다 (p99 1.65s). Lua가 Redis에서는 실행됐지만 응답이 클라이언트 타임아웃(500ms, Drill 3b에서 설정)을 넘었을 수 있다. 앱은 결과를 모르니 ERROR를 내고 끝난다.
 - 에러를 낸 Pod는 축소 때 삭제돼 로그가 사라졌다. 2회차는 Pod 로그를 10초마다 파일로 저장하며 돌렸지만 에러가 재현되지 않았다. 1회차는 직전 Drill 뒤 처음 늘어난 Pod였고, 2회차는 그보다 덜 차가운 상태였던 것으로 보인다.
 
-**복구:** `reconcile-redis.sh`에 `REMOVE_REDIS_ONLY=1` 옵션을 추가했다. Redis에만 있는 사용자를 Set에서 빼고 재고를 돌려준다. rollback.lua처럼 "SREM이 지웠을 때만 INCR"이라 두 번 실행해도 안전하다. k6 ISSUED = DB이고 DLT가 늘지 않은 경우에만 쓴다.
+**복구:** `reconcile-redis.sh`에 `REMOVE_REDIS_ONLY=1` 옵션을 추가했다. Redis에만 있는 사용자를 Set에서 빼고 재고를 돌려준다. rollback.lua처럼 "SREM이 지웠을 때만 INCR"이라 두 번 실행해도 안전하다. k6 ISSUED = DB이고 DLT가 늘지 않은 경우에만 쓴다. event 48에 실행해 50명을 제거했고, verify **PASS**.
 
 **배운 점**
 - HPA는 계획대로 동작했다. 확장에는 Pod 준비 약 30초가 걸리고, 그동안 기존 Pod가 포화를 버텨야 한다.
