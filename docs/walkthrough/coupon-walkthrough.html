@@ -1,0 +1,432 @@
+<title>쿠폰 실습 해설 영상</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: 영상 플레이어(16:9 스테이지) + 자막 + 단계 요약 카드 + 장면 대본. 스테이지는 관제 화면 느낌의 고정 다크 */
+:root{
+  --bg:#f3f5f8; --surface:#ffffff; --fg:#16202b; --dim:#5a6a7b; --line:#d8dfe7; --accent:#2b67c9; --accent-soft:#e3ecfa;
+  --sans:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  /* 스테이지: 두 테마 공통 */
+  --s-bg:#0d1520; --s-panel:#142130; --s-line:#2c3f53; --s-fg:#e8eef5; --s-dim:#8fa3b7;
+  --s-a:#5aa9ff; --s-c:#f4a23c; --s-ok:#40c98b; --s-bad:#ff6b61; --s-k:#b691ff; --s-hl:#ffd45c;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0a1017; --surface:#111a24; --fg:#e3eaf2; --dim:#94a4b5; --line:#233142; --accent:#72adff; --accent-soft:#16263a; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0a1017; --surface:#111a24; --fg:#e3eaf2; --dim:#94a4b5; --line:#233142; --accent:#72adff; --accent-soft:#16263a; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.6}
+.wrap{max-width:1080px;margin:0 auto;padding-block:24px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+header h1{font-size:1.6rem;margin:0;text-wrap:balance;letter-spacing:-.01em}
+header p{margin:4px 0 0;color:var(--dim);max-width:68ch}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{font:inherit;font-size:.9rem;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:7px 12px;border-radius:999px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.tabs button b{font-family:var(--mono);font-weight:500;color:var(--dim)}
+.tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.tabs button[aria-selected="true"] b{color:#fff;opacity:.8}
+.tabs button:focus-visible,.ctrl button:focus-visible,.script button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.player{background:var(--s-bg);border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(10,20,35,.18)}
+.stage{aspect-ratio:16/9;width:100%;max-width:100%;font-family:var(--sans);cursor:pointer}
+.stage svg{display:block;width:100%;height:100%}
+.stage .mono{font-family:var(--mono)}
+.bar{display:flex;gap:3px;padding:0 14px}
+.bar span{flex:1;height:4px;border-radius:2px;background:#2a3a4c;overflow:hidden;cursor:pointer}
+.bar span i{display:block;height:100%;width:0;background:var(--s-hl)}
+.ctrl{display:flex;align-items:center;gap:8px;padding:10px 14px 12px;color:var(--s-fg);flex-wrap:wrap}
+.ctrl button{font:inherit;font-size:.88rem;background:#1c2b3c;color:var(--s-fg);border:1px solid #2f4257;border-radius:8px;padding:6px 12px;cursor:pointer}
+.ctrl button.primary{background:var(--s-hl);color:#1a1405;border-color:var(--s-hl);font-weight:600;min-width:92px}
+.ctrl button[aria-pressed="true"]{background:#2b4a6e;border-color:#4d79a8}
+.ctrl .pos{font-family:var(--mono);font-size:.82rem;color:var(--s-dim);margin-left:auto}
+.caption{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:1.02rem;min-height:5.5em}
+.caption small{display:block;color:var(--accent);font-weight:600;font-size:.8rem;letter-spacing:.04em;margin-bottom:2px}
+.brief{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.brief section{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 18px;min-width:0}
+.brief section.goal{grid-column:1/-1;background:var(--accent-soft);border-color:transparent}
+.brief h3{margin:0 0 6px;font-size:.78rem;letter-spacing:.08em;color:var(--dim);font-weight:600}
+.brief .goal p{margin:0;font-size:1.08rem;font-weight:600}
+.brief ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:3px}
+.brief code,.script code{font-family:var(--mono);font-size:.88em}
+.script{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 0}
+.script h2{font-size:.95rem;margin:10px 18px 6px}
+.script ol{list-style:none;margin:0;padding:0}
+.script li button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:2.4em minmax(0,1fr);gap:8px;width:100%;padding:10px 18px;cursor:pointer;border-top:1px solid var(--line)}
+.script li button:hover{background:var(--accent-soft)}
+.script li button[aria-current="true"]{background:var(--accent-soft)}
+.script .n{font-family:var(--mono);color:var(--dim);font-size:.85rem;padding-top:2px}
+.script .h{font-weight:600;display:block}
+.script .t{color:var(--dim);display:block;font-size:.92rem}
+.note{color:var(--dim);font-size:.85rem;margin:0}
+@media (max-width:640px){.brief{grid-template-columns:minmax(0,1fr)} .ctrl .pos{margin-left:0;width:100%}}
+
+/* 스테이지 애니메이션 */
+.f{animation:fi .55s ease both;animation-delay:var(--d,0s)}
+@keyframes fi{from{opacity:0}to{opacity:1}}
+.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:dr 1.6s ease forwards;animation-delay:var(--d,0s)}
+@keyframes dr{to{stroke-dashoffset:0}}
+.grow{transform-box:fill-box;transform-origin:50% 100%;animation:gr .9s ease both;animation-delay:var(--d,0s)}
+@keyframes gr{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.hl{fill:none;stroke:var(--s-hl);stroke-width:3;stroke-dasharray:9 6;animation:fi .4s ease both,pulse 1.6s ease-in-out infinite;animation-delay:var(--d,0s),calc(var(--d,0s) + .5s)}
+@keyframes pulse{50%{opacity:.35}}
+.still .f,.still .grow,.still .hl{animation:none}
+.still .draw{animation:none;stroke-dashoffset:0}
+.stage.paused *{animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce){.f,.grow,.hl{animation:none!important}.draw{animation:none!important;stroke-dashoffset:0}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>선착순 쿠폰 실습, 단계별 해설</h1>
+    <p>설계부터 장애 실습까지 여섯 단계를 영상처럼 재생합니다. 단계마다 목표, 실습 방법, 예상 결과, 대시보드에서 봐야 할 곳을 실제 측정값으로 설명합니다.</p>
+  </header>
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+  <div class="player">
+    <div class="stage still" id="stage" role="img" aria-live="off"></div>
+    <div class="bar" id="bar"></div>
+    <div class="ctrl">
+      <button id="prev" type="button" aria-label="이전 장면">이전</button>
+      <button id="play" type="button" class="primary">재생</button>
+      <button id="next" type="button" aria-label="다음 장면">다음</button>
+      <button id="voice" type="button" aria-pressed="false">음성 해설</button>
+      <span class="pos" id="pos"></span>
+    </div>
+  </div>
+  <div class="caption" id="caption" aria-live="polite"></div>
+  <div class="brief" id="brief"></div>
+  <div class="script"><h2 id="scriptTitle">장면 대본</h2><ol id="script"></ol></div>
+  <p class="note">그래프 중 "모양 재현"이라고 표시된 것은 Grafana 스크린샷과 리포트 수치를 바탕으로 다시 그린 것입니다. 수치는 <code>docs/reports/</code>의 M4, M5 리포트 값입니다. 단축키: 스페이스 재생/정지, 좌우 화살표 장면 이동.</p>
+</div>
+
+<script>
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const C=k=>`var(--s-${k})`;
+function t(x,y,s,o={}){const{s:sz=18,w=400,c='fg',a='start',d=0,m=0}=o;return `<text x="${x}" y="${y}" class="f${m?' mono':''}" text-anchor="${a}" style="--d:${d}s;font-size:${sz}px;font-weight:${w};fill:${C(c)}">${esc(s)}</text>`}
+function box(x,y,w,h,label,o={}){const{c='line',sub,d=0,fill='panel',lc='fg',sz=17,m=0}=o;const cy=y+h/2+(sub?-4:6);
+  return `<g class="f" style="--d:${d}s"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" style="fill:${C(fill)};stroke:${C(c)};stroke-width:2"/>`+
+  (label?`<text x="${x+w/2}" y="${cy}" text-anchor="middle" class="${m?'mono':''}" style="font-size:${sz}px;font-weight:600;fill:${C(lc)}">${esc(label)}</text>`:'')+
+  (sub?`<text x="${x+w/2}" y="${cy+21}" text-anchor="middle" style="font-size:13px;fill:${C('dim')}">${esc(sub)}</text>`:'')+`</g>`}
+function ar(x1,y1,x2,y2,o={}){const{c='dim',d=0,lab,dash,ly=-9,lc}=o;
+  return `<g class="f" style="--d:${d}s"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#ah-${c})" style="stroke:${C(c)};stroke-width:2${dash?';stroke-dasharray:6 5':''}"/>`+
+  (lab?`<text x="${(x1+x2)/2}" y="${(y1+y2)/2+ly}" text-anchor="middle" style="font-size:13px;fill:${C(lc||c)}">${esc(lab)}</text>`:'')+`</g>`}
+function dot(path,o={}){const{c='a',dur=2,b=0,r=6}=o;return `<circle r="${r}" opacity="0" style="fill:${C(c)}"><animate attributeName="opacity" to="1" begin="${b}s" dur="0.01s" fill="freeze"/><animateMotion path="${path}" dur="${dur}s" begin="${b}s" repeatCount="indefinite"/></circle>`}
+function hl(x,y,w,h,d=0){return `<rect class="hl" x="${x}" y="${y}" width="${w}" height="${h}" rx="10" style="--d:${d}s"/>`}
+function rows(x,y,items,o={}){const{gap=34,d=0,step=.45,sz=18}=o;return items.map((it,i)=>{const o2=typeof it==='string'?{t:it}:it;
+  return t(x,y+i*gap,o2.t,{s:o2.s||sz,c:o2.c||'fg',w:o2.w||400,d:d+i*step,m:o2.m})}).join('')}
+function term(x,y,w,lines,o={}){const{d=0,step=.55,gap=26,sz=15}=o;const h=lines.length*gap+28;
+  return `<g class="f" style="--d:${d}s"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" style="fill:#08101a;stroke:${C('line')}"/></g>`+
+  lines.map((l,i)=>{const o2=typeof l==='string'?{t:l}:l;return t(x+20,y+30+i*gap,o2.t,{s:sz,m:1,c:o2.c||'fg',d:d+.3+i*step})}).join('')}
+function spark(x,y,w,h,v,o={}){const{c='a',d=0,max=Math.max(...v)||1,area=0,sw=2.2}=o;const n=v.length-1;
+  const p=v.map((q,i)=>`${(x+w*i/n).toFixed(1)},${(y+h-h*q/max).toFixed(1)}`);
+  return (area?`<polygon class="f" points="${x},${y+h} ${p.join(' ')} ${x+w},${y+h}" style="--d:${d+.6}s;fill:${C(c)};fill-opacity:.14"/>`:'')+
+  `<polyline class="draw" pathLength="1" points="${p.join(' ')}" style="--d:${d}s;fill:none;stroke:${C(c)};stroke-width:${sw};stroke-linejoin:round"/>`}
+function bar(x,base,w,h,c,d,o={}){return `<rect class="grow" x="${x}" y="${base-h}" width="${w}" height="${h}" rx="4" style="--d:${d}s;fill:${C(c)}${o.op?';fill-opacity:'+o.op:''}"/>`}
+function panel(x,y,w,h,title,d=0){return `<g class="f" style="--d:${d}s"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" style="fill:${C('panel')};stroke:${C('line')}"/><text x="${x+10}" y="${y+18}" style="font-size:12px;font-weight:600;fill:${C('dim')}">${esc(title)}</text></g>`}
+function chip(x,y,w,label,c='line',d=0,sub){return box(x,y,w,sub?50:38,label,{c,d,sz:15,sub})}
+const defs=`<defs>${['dim','a','c','ok','bad','k','hl','fg'].map(c=>`<marker id="ah-${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10z" style="fill:${C(c)}"/></marker>`).join('')}
+<pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" style="fill:${C('a')};fill-opacity:.25"/><line x1="0" y1="0" x2="0" y2="8" style="stroke:${C('a')};stroke-width:3"/></pattern></defs>`;
+
+/* 미니 대시보드 (Coupon Overview 배치를 따라 그림) */
+const S=[0,0,0,0,.05,.55,.95,.98,.95,.97,.97,.97,.96,.95,.6,.12,0];
+function dashboard(d=0){
+  const st=[['누적 ISSUED (A)','228K','a'],['누적 ISSUED (C)','No data','dim'],['consumer lag','0','ok'],['DLT 적재','1','bad']];
+  let g=st.map((s,i)=>panel(20+i*145,90,138,66,s[0],d)+t(20+i*145+69,140,s[1],{a:'middle',s:24,w:700,c:s[2],d})).join('');
+  g+=panel(20,166,282,118,'초당 발급 결과',d)+spark(30,196,262,78,S,{c:'a',d:d+.3})+spark(30,196,262,78,S.map(q=>q*.06),{c:'ok',d:d+.3,max:1})+spark(30,196,262,78,S.map(()=>0),{c:'c',d:d+.3,max:1});
+  g+=panel(310,166,280,118,'발급 지연 p99 / p50',d)+spark(320,196,260,78,[0,0,0,0,0,0,.05,.35,1,.92,.05,.04,.04,.04,.05,.04],{c:'ok',d:d+.3})+spark(320,196,260,78,[0,0,0,0,0,0,.01,.01,.01,.01,.01,.01,.01,.01,.01,.01],{c:'a',d:d+.3,max:1});
+  const lagBase=[0,0,0,0,0,.05,.2,.35,.5,.62,.75,.85,.98,.9,.6,.3,0];
+  g+=panel(20,296,282,118,'consumer lag (파티션별)',d)+['a','c','ok','bad','k','hl'].map((c,i)=>spark(30,326,262,78,lagBase.map((q,j)=>Math.max(0,q+(j>5&&j<15?((i*7+j*3)%5-2)*.025:0))),{c,d:d+.3,max:1,sw:1.4})).join('');
+  g+=panel(310,296,280,118,'DB 커넥션 (HikariCP)',d)+spark(320,326,260,78,[0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,.5],{c:'c',d:d+.3,max:1.2})+spark(320,326,260,78,Array(16).fill(0),{c:'a',d:d+.3,max:1});
+  g+=panel(20,426,186,100,'PostgreSQL TPS',d)+spark(30,454,166,62,[0,0,0,0,0,.1,.35,.25,.27,.3,.33,.34,.34,.5,.95,.92],{c:'ok',d:d+.3,max:1});
+  g+=panel(212,426,186,100,'Redis 초당 명령',d)+spark(222,454,166,62,[0,0,0,0,0,.3,.98,.98,.99,.98,.98,.98,.98,.6,0,0],{c:'ok',d:d+.3,max:1});
+  g+=panel(404,426,186,100,'JVM heap',d)+['ok','hl','a','c','bad'].map((c,i)=>spark(414,454,166,62,Array.from({length:16},(_,j)=>.35+.25*Math.sin(j*1.3+i*1.7)+.1*((j+i)%3)/2),{c,d:d+.3,max:1.1,sw:1.2})).join('');
+  return g}
+const HL={stats:[14,84,582,78],rate:[14,160,294,130],lat:[304,160,292,130],lag:[14,290,294,130],hik:[304,290,292,130],bottom:[14,420,582,112]};
+function dashScene(k,title,lines){const r=HL[k];return dashboard(0)+hl(...r,.8)+t(620,112,title,{s:21,w:700,c:'hl',d:1})+rows(620,152,lines,{gap:30,d:1.4,step:.35,sz:16})}
+
+/* 단계별 내용 */
+const CH=[
+{title:'설계',goal:'무엇을 만들고 무엇을 "성공"으로 볼지 정한다. 이후 모든 단계는 이 기준으로 판정한다.',
+ how:['시나리오 고정: 단일 이벤트, 1인 1매, <code>X-User-Id</code> 헤더로 사용자 식별','본 구현 A(Redis+Kafka)와 비교 기준 C(DB 잠금) 선정','실패할 때의 동작(fail-closed, 보상, DLT)을 먼저 정의','spec 문서로 기록'],
+ expect:['성공 기준이 문서에 숫자로 적혀 있다','실패 상황마다 사용자가 받을 응답이 정해져 있다'],
+ watch:['초과 발급 0, 중복 발급 0','200 받은 발급 = DB 쿠폰 수','장애 중에는 200 대신 503'],
+ scenes:[
+ {h:'같은 마지막 1장을 두 명이 가져간다',n:'선착순 쿠폰의 핵심 문제는 동시성입니다. 재고가 1장 남았을 때 서버 두 대가 동시에 재고를 읽으면, 둘 다 1장 남았다고 보고 각자 발급합니다. 재고보다 많이 나가는 초과 발급입니다. 같은 사람이 버튼을 두 번 누르면 중복 발급도 생깁니다. 이 프로젝트의 모든 단계는 결국 이 두 가지가 0건인지 확인하는 과정입니다.',
+  v:()=>box(60,140,170,70,'api Pod 1',{c:'a',d:.2})+box(60,320,170,70,'api Pod 2',{c:'a',d:.4})+box(400,225,180,90,'남은 재고: 1',{c:'c',d:.6,sub:'DB 또는 캐시'})
+   +ar(232,178,398,250,{d:1.2,lab:'읽기 → 1'})+ar(232,352,398,292,{d:1.5,lab:'읽기 → 1',ly:22})
+   +t(60,450,'두 Pod가 동시에 읽으면 둘 다 1을 보고, 둘 다 발급한다',{d:2.4})+t(60,490,'재고 1장에 쿠폰 2장 = 초과 발급',{d:3.4,c:'bad',s:21,w:700})
+   +t(650,165,'막아야 할 두 가지',{s:20,w:700,d:4.2})+t(650,215,'초과 발급',{c:'bad',w:700,d:4.6})+t(650,242,'재고보다 많이 나감',{c:'dim',s:16,d:4.8})
+   +t(650,295,'중복 발급',{c:'bad',w:700,d:5.2})+t(650,322,'같은 사람이 두 장',{c:'dim',s:16,d:5.4})},
+ {h:'C 방식: DB 행을 잠그고 한 명씩',n:'C 방식은 가장 단순한 해법입니다. 요청마다 DB 트랜잭션을 열고 이벤트 행을 FOR UPDATE로 잠근 뒤, 중복과 재고를 확인하고 쿠폰을 저장합니다. 잠금 덕분에 정확하지만, 모든 요청이 한 행 앞에서 한 명씩 줄을 섭니다. 그래서 처리량에 상한이 생깁니다. 이 방식은 A 방식과 비교하기 위한 기준선입니다.',
+  v:()=>t(60,118,'요청 대기열',{s:14,c:'dim'})+Array.from({length:8},(_,i)=>`<rect class="f" x="${60+i*44}" y="135" width="34" height="34" rx="6" style="--d:${.1*i}s;fill:${C('a')};fill-opacity:${.3+i*.08}"/>`).join('')
+   +ar(418,152,478,152,{d:.9})+box(480,110,230,84,'events 행 (재고)',{c:'c',d:.6,sub:'SELECT … FOR UPDATE'})+dot('M400,152 L480,152',{dur:1.4,b:1.2})
+   +t(595,220,'잠금: 한 번에 한 트랜잭션',{a:'middle',s:15,c:'c',d:1.2})
+   +rows(60,280,['1. BEGIN','2. 이벤트 행 잠금 (FOR UPDATE)','3. 중복 확인, 재고 확인','4. INSERT coupon, issued_quantity + 1','5. COMMIT, 잠금 해제, 다음 요청'],{d:1.8,step:.5,gap:38,sz:17})
+   +t(540,300,'정확함: 판정과 저장이 한 트랜잭션',{c:'ok',d:4.6,w:600})+t(540,345,'느림: 모든 요청이 한 행 앞에 줄 선다',{c:'bad',d:5.2,w:600})+t(540,390,'5단계에서 잰 상한: 약 1,030 TPS',{c:'dim',d:5.8})},
+ {h:'A 방식: 판정은 Redis, 저장은 나중에',n:'A 방식은 판정과 저장을 나눕니다. Redis의 Lua 스크립트가 중복 확인, 재고 확인, 차감을 한 번에 원자적으로 실행합니다. 통과한 요청만 Kafka에 메시지를 남기고 바로 200을 돌려줍니다. 실제 DB 저장은 consumer가 뒤에서 처리합니다. 노란 점선 안이 사용자가 기다리는 구간인데, 여기에 DB가 없다는 것이 핵심입니다.',
+  v:()=>box(30,240,110,70,'사용자',{d:.1})+box(190,240,150,70,'coupon-api',{c:'a',d:.3})+box(190,110,150,70,'Redis Lua',{d:.5,sub:'판정 + 차감'})
+   +box(400,240,150,70,'Kafka',{c:'k',d:.7,sub:'coupon.issued'})+box(610,240,150,70,'consumer',{d:.9})+box(810,240,125,70,'PostgreSQL',{d:1.1})
+   +ar(140,275,188,275,{d:1.2})+ar(250,238,250,182,{d:1.3})+ar(282,182,282,238,{d:1.3})+ar(340,275,398,275,{d:1.4})+ar(550,275,608,275,{d:1.5,c:'k'})+ar(760,275,808,275,{d:1.6})
+   +dot('M140,275 L400,275',{dur:1.2,b:1.8})+dot('M550,275 L810,275',{dur:2.6,b:2.2,c:'k'})
+   +hl(18,96,548,228,2.6)+t(26,350,'사용자가 기다리는 구간 (DB 없음)',{c:'hl',s:15,d:2.8})
+   +rows(30,410,['1) Lua가 중복 확인, 재고 확인, 차감을 한 번에 실행 (원자적)','2) 통과하면 Kafka에 메시지를 남기고 (acks=all) 바로 200','3) consumer가 뒤에서 DB에 저장. 늦어져도 사용자는 기다리지 않는다'],{d:3.4,step:.7,gap:36,sz:17})},
+ {h:'실패하면 어떻게 하나',n:'빠른 경로에는 실패 처리가 꼭 필요합니다. Kafka 발행이 3초 안에 확인되지 않으면 Redis 차감을 되돌리고 503을 줍니다. Redis에 재고 키가 없으면 추측하지 않고 503을 줍니다. 이것이 fail-closed입니다. 마지막으로 consumer가 DB에 저장할 때 재고를 한 번 더 확인하고, 넘으면 DLT 토픽으로 격리합니다. 최종 기준은 언제나 DB입니다.',
+  v:()=>[['Kafka 발행 실패','3초 안에 ack 없음','Redis 되돌림 + 503','rollback.lua: Set에서 빼고 재고 +1'],['Redis에 재고 키가 없음','재시작으로 데이터 유실','503 (fail-closed)','모르면 발급하지 않는다'],['DB 저장 시 재고 초과','Redis와 DB가 어긋난 경우','DLT 토픽으로 격리','consumer가 저장을 거부']]
+   .map((r,i)=>box(40,100+i*100,380,78,r[0],{sub:r[1],c:'bad',d:.3+i*1.2})+ar(424,139+i*100,516,139+i*100,{d:.7+i*1.2})+box(520,100+i*100,400,78,r[2],{sub:r[3],c:'ok',d:.9+i*1.2})).join('')
+   +t(40,440,'최종 기준은 DB. Redis는 빠른 판정을 위한 사본이다',{c:'hl',w:600,d:4.4,s:19})+t(40,478,'원칙: 결과를 모르면 주지 않는다',{c:'dim',d:5,s:17})},
+ {h:'성공 기준과 verify.sh',n:'설계 단계에서 성공 기준을 먼저 정했습니다. 초과 발급 0건, 중복 발급 0건, 200을 받은 발급 수와 DB 쿠폰 수 일치, Redis와 DB 일치, 그리고 장애 중에는 200 대신 503. 오른쪽은 이 기준을 자동으로 확인하는 verify.sh의 출력입니다. 부하 테스트와 장애 실습의 마지막에 항상 이 스크립트를 돌린 이유가 여기에 있습니다.',
+  v:()=>rows(40,140,['초과 발급 0건','중복 발급 0건','200 받은 발급 = DB 쿠폰 수','Redis 발급자 = DB 쿠폰 수','장애 중에는 200 대신 503'],{gap:62,d:.3,step:.6,sz:19})
+   +term(440,100,490,['== 검증: mode=redis event=46',{t:'OK    consumer lag = 0',c:'ok'},{t:'OK    초과 발급 없음 (49 <= 100)',c:'ok'},{t:'OK    쿠폰 수 = issued_quantity',c:'ok'},{t:'OK    중복 발급 없음',c:'ok'},{t:'OK    Redis 재고(51) = 재고 - 발급 수',c:'ok'},{t:'OK    Redis 발급자 수 = DB 쿠폰 수 (49)',c:'ok'},{t:'INFO  DLT 누적 메시지 = 1',c:'dim'},{t:'== PASS',c:'ok'}],{d:3.2,step:.35,gap:30})
+   +t(440,440,'k6가 센 ISSUED 수와 DB 수 비교는 리포트에서 직접 한다',{s:15,c:'dim',d:6.5})},
+ {h:'여섯 단계 지도',n:'전체 여섯 단계의 지도입니다. 1단계에서 무엇이 성공인지 정하고, 2단계에서 로컬에서 기능을 맞추고, 3단계에서 클러스터를 만들고, 4단계에서 배포하고 관측할 눈을 달고, 5단계에서 성능을 재고, 6단계에서 일부러 부숴 봅니다. 뒤 단계일수록 앞 단계의 결과물, 특히 대시보드와 verify.sh를 도구로 씁니다.',
+  v:()=>[['설계','문제, 두 방식, 성공 기준을 정한다'],['앱 구현','로컬에서 A와 C가 맞게 동작하는지'],['클러스터','맥미니 VM 3대로 kubeadm k8s'],['배포·모니터링','클러스터에 올리고 대시보드로 본다'],['부하 테스트','A와 C의 처리량과 지연을 잰다'],['장애 실습','일부러 부수고 기준이 지켜지는지']]
+   .map((r,i)=>`<g class="f" style="--d:${.3+i*.55}s"><circle cx="70" cy="${118+i*66}" r="20" style="fill:${C(i===0?'hl':'panel')};stroke:${C('a')};stroke-width:2"/><text x="70" y="${124+i*66}" text-anchor="middle" class="mono" style="font-size:17px;font-weight:500;fill:${C(i===0?'bg':'fg')}">${i+1}</text></g>`
+     +t(110,124+i*66,r[0],{w:700,d:.3+i*.55,s:19})+t(300,124+i*66,r[1],{c:'dim',d:.4+i*.55,s:17})).join('')}
+ ]},
+{title:'앱 구현',goal:'맥북 로컬에서 A와 C가 기능적으로 맞게 동작하는지 확인한다. 성능은 아직 보지 않는다.',
+ how:['<code>docker compose</code>로 PostgreSQL(5433), Redis, Kafka 실행','재고 2장 이벤트 생성 → 사용자를 바꿔 가며 발급','단위 테스트와 통합 테스트','DEBUG 로그로 요청 흐름 추적 (<code>--logging.level.com.coupon=debug</code>)'],
+ expect:['u1 ISSUED → u1 DUPLICATE → u2 ISSUED → u3 SOLD_OUT','DB 쿠폰 2행, Redis 재고 0, 발급자 Set 2명','<code>/actuator/prometheus</code>에 발급 지표'],
+ watch:['응답의 result 값','DB 행 수와 Redis 키 두 개','경계 상황: 재고 소진 직후, 같은 사용자 재요청'],
+ scenes:[
+ {h:'모듈 세 개',n:'코드는 세 모듈입니다. coupon-api는 요청을 받아 판정하고, coupon-consumer는 Kafka 메시지를 DB에 저장합니다. 두 앱이 함께 쓰는 엔티티, 메시지 형식, DB 마이그레이션은 coupon-domain에 있습니다. api와 consumer를 나눈 이유는 부하 특성이 달라서 따로 배포하고 따로 늘리기 위해서입니다. 6단계 Drill 5에서 이 분리가 실제로 의미를 가집니다.',
+  v:()=>box(60,120,260,90,'coupon-api',{c:'a',d:.2,sub:'요청 받기, A·C 판정'})+box(640,120,260,90,'coupon-consumer',{c:'k',d:.5,sub:'Kafka 메시지 → DB 저장'})+box(350,320,260,90,'coupon-domain',{d:.8,sub:'엔티티, 메시지 형식, Flyway'})
+   +ar(322,165,636,165,{c:'k',d:1.2,lab:'Kafka: coupon.issued'})+dot('M322,165 L640,165',{c:'k',dur:1.8,b:1.6})+ar(190,212,400,316,{dash:1,d:1.6})+ar(770,212,560,316,{dash:1,d:1.6})
+   +t(480,450,'점선: 공통 코드를 가져다 쓴다',{a:'middle',c:'dim',s:15,d:2.2})+t(480,495,'api와 consumer는 따로 배포하고 따로 늘린다',{a:'middle',d:2.8,s:20,w:600,c:'hl'})},
+ {h:'Redis 키 두 개와 Lua의 결과',n:'Redis에는 이벤트마다 키가 두 개 있습니다. stock은 남은 재고 숫자, issued는 발급받은 사용자 집합입니다. Lua 스크립트는 사용자가 Set에 있으면 2, 재고가 0이면 3, 아니면 Set에 추가하고 재고를 줄인 뒤 1을 돌려줍니다. 재고 키가 아예 없으면 -1이고, 앱은 503을 냅니다. verify.sh가 비교하는 Redis 값이 바로 이 두 키입니다.',
+  v:()=>box(50,100,410,84,'coupon:{46}:stock',{c:'c',d:.2,sub:'남은 재고 (숫자)',m:1})+box(500,100,410,84,'coupon:{46}:issued',{c:'a',d:.5,sub:'발급받은 사용자 (Set)',m:1})
+   +t(70,245,'반환',{c:'dim',s:15,d:1})+t(170,245,'결과',{c:'dim',s:15,d:1})+t(420,245,'앱의 다음 동작',{c:'dim',s:15,d:1})+`<line class="f" x1="60" x2="910" y1="258" y2="258" style="--d:1s;stroke:${C('line')}"/>`
+   +[['1','ISSUED','Set 추가, 재고 −1 → Kafka 발행 → 200','ok'],['2','DUPLICATE','이미 Set에 있음 → 200 (발급 안 함)','fg'],['3','SOLD_OUT','재고 0 → 200 (발급 안 함)','fg'],['-1','키 없음','추측하지 않고 503 (fail-closed)','bad']]
+   .map((r,i)=>t(70,298+i*48,r[0],{m:1,d:1.4+i*.6,s:18})+t(170,298+i*48,r[1],{w:700,c:r[3],d:1.4+i*.6})+t(420,298+i*48,r[2],{d:1.5+i*.6,s:17})).join('')
+   +t(60,505,'순서가 중요하다: 중복 확인이 재고 확인보다 먼저',{c:'hl',s:16,d:4.4})},
+ {h:'요청 한 건의 일생 (A 방식)',n:'A 방식 요청 한 건을 따라가 보겠습니다. 사용자가 X-User-Id 헤더와 함께 발급을 요청하면 api가 Lua를 실행하고, 1이 나오면 Kafka에 메시지를 발행합니다. 브로커 과반의 확인, 즉 acks=all을 받으면 200을 돌려줍니다. 3초 안에 확인이 오지 않으면 Redis를 되돌리고 503입니다. DB 저장은 이 흐름 밖에서 consumer가 처리합니다.',
+  v:()=>{const X=[100,330,560,790],N=['사용자','coupon-api','Redis','Kafka'];let g=X.map((x,i)=>box(x-70,88,140,40,N[i],{d:.1*i,c:i===1?'a':i===3?'k':'line',sz:15})+`<line class="f" x1="${x}" x2="${x}" y1="128" y2="430" style="--d:.4s;stroke:${C('line')};stroke-dasharray:4 5"/>`).join('');
+   const M=[[0,1,170,'POST /events/46/issue (X-User-Id)'],[1,2,215,'issue.lua 실행'],[2,1,260,'1 = ISSUED'],[1,3,305,'coupon.issued 발행 (acks=all)'],[3,1,350,'ack (보통 수 ms)'],[1,0,395,'200 ISSUED']];
+   g+=M.map((m,i)=>ar(X[m[0]]+(m[1]>m[0]?4:-4),m[2],X[m[1]]+(m[1]>m[0]?-4:4),m[2],{d:.9+i*.6,lab:m[3],c:m[1]<m[0]?'ok':'a',lc:'fg',dash:m[1]<m[0]})).join('');
+   return g+t(330,470,'ack가 3초 안에 안 오면: rollback.lua 실행 → 503',{c:'bad',d:4.8,s:17})+t(330,505,'consumer는 따로: 메시지 읽기 → DB 상한 확인 → INSERT',{c:'dim',d:5.4,s:17})}},
+ {h:'로컬에서 확인하는 방법',n:'2단계의 확인은 단순합니다. docker compose로 PostgreSQL, Redis, Kafka를 띄우고, 재고 2장짜리 이벤트를 만든 뒤 사용자를 바꿔 가며 요청합니다. u1은 ISSUED, 같은 u1은 DUPLICATE, u2는 ISSUED, u3는 SOLD_OUT이 나와야 하고, DB에는 정확히 2행이 있어야 합니다. 이 단계는 성능이 아니라 경계 상황에서 맞게 동작하는지만 봅니다.',
+  v:()=>term(40,92,880,[{t:'$ docker compose up -d          # postgres(5433), redis, kafka',c:'dim'},'$ curl -XPOST localhost:8080/events -d \'{"totalQuantity":2, ...}\'','  {"id":1, ...}','$ curl -XPOST localhost:8080/events/1/issue -H "X-User-Id: u1"',{t:'  ISSUED            ← 첫 요청',c:'ok'},{t:'  DUPLICATE         ← 같은 u1 다시',c:'c'},{t:'  ISSUED            ← u2',c:'ok'},{t:'  SOLD_OUT          ← u3, 재고 2장 소진',c:'c'},'$ psql ... -c "select count(*) from coupon where event_id=1"',{t:'  2                 ← DB도 정확히 2행',c:'ok'}],{d:.2,step:.6,gap:28})
+   +t(40,470,'볼 것: 응답 결과, DB 행 수, Redis 키 두 개, DEBUG 로그',{d:6.8,s:17})+t(40,505,'이 단계는 성능이 아니라 "맞게 동작하는가"만 본다',{c:'hl',d:7.4,s:17})},
+ {h:'이 단계에서 잡은 문제들',n:'앱 단계에서 잡은 문제 세 가지입니다. 재고가 끝난 뒤 이미 받은 사람이 SOLD_OUT을 받던 문제, consumer가 먼저 뜨면 토픽이 파티션 1개로 자동 생성되던 문제, 그리고 Kafka 타임아웃 후에도 메시지가 실제로 전달될 수 있다는 문제입니다. 마지막 것은 consumer의 DB 상한 확인으로 막았고, 6단계 Drill 2에서 실제로 일어났습니다.',
+  v:()=>[['재고 소진 후, 이미 받은 사람이 SOLD_OUT을 받음','중복 확인을 재고 확인보다 먼저 → DUPLICATE'],['consumer가 먼저 뜨면 토픽이 파티션 1개로 자동 생성','토픽을 명시적으로 선언, auto-create 끔'],['Kafka 타임아웃 후에도 메시지가 실제로 전달될 수 있음','consumer가 DB 상한을 확인, 넘으면 DLT']]
+   .map((r,i)=>t(50,130+i*110,'문제  '+r[0],{c:'bad',d:.3+i*1.3,s:18})+t(50,166+i*110,'수정  '+r[1],{c:'ok',d:.9+i*1.3,s:18})).join('')
+   +t(50,480,'세 번째 문제는 6단계 Drill 2에서 실제로 일어났다',{c:'hl',d:4.6,s:19,w:600})}
+ ]},
+{title:'클러스터',goal:'맥미니 한 대에 VM 3대로 kubeadm 클러스터를 만들고, 맥북에서 HTTP로 접근한다.',
+ how:['Lima VM 3대 (bridged, 공유기에서 LAN IP 받음)','<code>setup-node.sh</code> → <code>kubeadm init</code> → Calico → worker join','local-path, metrics-server, Traefik(NodePort 30080) 설치','VM 재부팅 후 자동 복귀 확인'],
+ expect:['<code>kubectl get nodes</code>: 3개 모두 Ready','<code>kubectl top nodes</code>가 값을 보여 줌','<code>http://노드IP:30080</code> 응답'],
+ watch:['STATUS Ready, INTERNAL-IP 172.30.1.x','Pod IP가 10.244.x (Calico)','테스트 Pod가 worker 2대에만 분산'],
+ scenes:[
+ {h:'물리 구성',n:'3단계의 물리 구성입니다. 맥미니 한 대 위에 Lima로 VM 세 대를 만들고 kubeadm으로 묶었습니다. cp-1이 control plane이고, worker-1과 worker-2가 실제 앱이 뜨는 노드입니다. VM은 bridged 네트워크라 공유기에서 각자 LAN IP를 받습니다. 맥북은 Tailscale을 통해 이 IP로 바로 접속합니다.',
+  v:()=>box(30,230,130,80,'맥북',{d:.1,sub:'kubectl, 개발'})+ar(162,270,296,270,{c:'a',d:.6,lab:'Tailscale'})+dot('M162,270 L300,270',{dur:1.4,b:1})
+   +box(300,96,630,400,'',{d:.3})+t(322,128,'맥미니 M4 · 32GB · 유선 en0 172.30.1.63',{s:15,c:'dim',d:.4})
+   +box(330,165,180,110,'cp-1',{d:.8,sub:'172.30.1.19'})+box(530,165,180,110,'worker-1',{c:'a',d:1.1,sub:'172.30.1.78'})+box(730,165,180,110,'worker-2',{c:'a',d:1.4,sub:'172.30.1.57'})
+   +t(420,300,'control plane',{a:'middle',s:13,c:'dim',d:1.6})+t(720,300,'앱이 뜨는 노드 (각 4 vCPU, 10GiB)',{a:'middle',s:13,c:'dim',d:1.6})
+   +t(615,360,'Lima VM 3대 · bridged: 공유기에서 각자 IP를 받는다',{a:'middle',s:17,d:2.2})+t(615,400,'k8s v1.36.6 · kubeadm · containerd · Calico',{a:'middle',m:1,s:15,c:'dim',d:2.6})
+   +t(615,455,'IP는 공유기 DHCP 예약으로 고정',{a:'middle',s:15,c:'hl',d:3.2})},
+ {h:'클러스터를 만드는 순서',n:'클러스터는 이 순서로 만들었습니다. 각 단계마다 오른쪽의 확인 방법이 있습니다. 특히 Calico를 설치하기 전에는 노드가 NotReady였다가, 설치 후 Ready로 바뀌는 것을 보는 것이 중요합니다. Pod 네트워크가 없으면 노드는 준비되지 않은 상태이기 때문입니다. 마지막으로 VM을 재부팅해도 클러스터가 스스로 돌아오는지 확인했습니다.',
+  v:()=>t(90,100,'작업',{c:'dim',s:14})+t(520,100,'확인 방법',{c:'dim',s:14})+[['VM 3대 생성 (infra/lima)','limactl list: 3대 Running'],['노드 공통 설정 (setup-node.sh)','containerd, kubeadm 설치'],['kubeadm init (cp-1)','get nodes: cp-1 NotReady'],['Calico 설치','NotReady → Ready'],['worker 2대 조인','노드 3개 Ready'],['local-path, metrics-server, Traefik','kubectl top, :30080 응답'],['VM 재부팅','클러스터 자동 복귀']]
+   .map((r,i)=>`<g class="f" style="--d:${.3+i*.6}s"><circle cx="60" cy="${134+i*55}" r="15" style="fill:${C('panel')};stroke:${C('a')};stroke-width:2"/><text x="60" y="${139+i*55}" text-anchor="middle" class="mono" style="font-size:14px;fill:${C('fg')}">${i+1}</text></g>`+t(90,140+i*55,r[0],{d:.3+i*.6,s:17})+t(520,140+i*55,r[1],{d:.5+i*.6,s:16,c:i===3?'hl':'ok'})).join('')},
+ {h:'네트워크 세 겹과 요청 경로',n:'클러스터에는 주소 공간이 세 겹 있습니다. 노드의 LAN 주소, Service의 가상 주소, 그리고 Calico가 나눠 주는 Pod 주소입니다. 맥북에서 보낸 요청은 아무 노드의 30080 포트로 들어가 Traefik을 거치고, Service를 통해 실제 Pod에 도착합니다. Pod IP가 10.244로, 노드 IP가 172.30.1로 시작하는지가 이 단계의 기본 확인 항목입니다.',
+  v:()=>[['노드 (LAN)','172.30.1.0/24','a'],['Service (가상)','10.96.0.0/12','k'],['Pod (Calico)','10.244.0.0/16','ok']].map((r,i)=>`<g class="f" style="--d:${.2+i*.5}s"><rect x="40" y="${100+i*70}" width="880" height="56" rx="8" style="fill:${C(r[2])};fill-opacity:.12;stroke:${C(r[2])}"/></g>`+t(64,135+i*70,r[0],{d:.3+i*.5,w:600})+t(900,135+i*70,r[1],{a:'end',m:1,d:.3+i*.5,c:r[2]})).join('')
+   +[['맥북','k6, curl'],['노드IP:30080','NodePort'],['Traefik Pod','입구'],['coupon-api','Service'],['api Pod','10.244.x.x']].map((r,i)=>box(30+i*185,350,160,70,r[0],{sub:r[1],d:2+i*.4,c:i===2?'hl':'line',sz:15})+(i<4?ar(192+i*185,385,213+i*185,385,{d:2.2+i*.4}):'')).join('')
+   +dot('M110,385 L850,385',{dur:3,b:4,c:'hl'})+t(40,470,'요청 경로: 맥북 → 노드 30080 → Traefik → Service → Pod',{d:4.2,s:17})},
+ {h:'완료를 확인하는 화면',n:'완료 확인 화면입니다. 노드 세 개가 모두 Ready이고, INTERNAL-IP가 공유기에서 받은 LAN 주소여야 합니다. kubectl top이 값을 보여 주면 metrics-server가 동작하는 것이고, 이 값은 나중에 HPA가 CPU를 판단하는 근거가 됩니다. 마지막으로 노드 IP의 30080 포트로 요청해 Traefik 뒤의 테스트 앱이 응답하는지 봅니다.',
+  v:()=>term(40,92,880,['$ kubectl get nodes -o wide',{t:'NAME            STATUS   ROLES           VERSION   INTERNAL-IP',c:'dim'},'lima-cp-1       Ready    control-plane   v1.36.6   172.30.1.19','lima-worker-1   Ready    <none>          v1.36.6   172.30.1.78','lima-worker-2   Ready    <none>          v1.36.6   172.30.1.57','',{t:'$ kubectl top nodes             # 값이 나오면 metrics-server 정상',c:'fg'},{t:'$ curl http://172.30.1.78:30080/  # Traefik 뒤 테스트 앱 응답',c:'fg'}],{d:.2,step:.5,gap:30})
+   +hl(190,150,72,104,3)+hl(442,150,118,104,3.4)+t(226,300,'Ready',{a:'middle',c:'hl',s:14,d:3.2})+t(500,300,'LAN 주소',{a:'middle',c:'hl',s:14,d:3.6})
+   +t(40,420,'kubectl top 값 = 나중에 HPA가 CPU를 판단하는 근거',{d:4.4,s:17})+t(40,460,'노드 이름은 Lima 기본값. drain할 때 이 이름을 쓴다',{d:5,s:15,c:'dim'})},
+ {h:'이 단계에서 겪은 문제',n:'이 단계에서 겪은 문제들입니다. 대부분 설정이 조용히 무시되는 종류였습니다. Traefik chart는 버전이 바뀌면서 설정 위치가 달라져 NodePort가 적용되지 않았고, 분산 규칙은 control plane의 taint를 무시해 테스트 Pod가 엉뚱한 노드에 떴습니다. 에러가 나지 않으니, 결과를 직접 확인해야만 찾을 수 있었습니다.',
+  v:()=>[['Lima가 sudoers 파일을 못 읽음 (0440)','0444: root만 쓰기, 누구나 읽기'],['Traefik chart 42: service.type이 무시됨','service.spec.type: NodePort'],['분산 규칙이 control plane taint를 무시','nodeTaintsPolicy: Honor'],['Tailscale로 VM IP에 닿지 않음','subnet router로 VM IP /32 광고']]
+   .map((r,i)=>t(50,125+i*88,'문제  '+r[0],{c:'bad',d:.3+i*1,s:17})+t(50,157+i*88,'수정  '+r[1],{c:'ok',d:.7+i*1,s:17,m:0})).join('')
+   +t(50,495,'교훈: 에러 없이 무시되는 설정은 결과를 직접 확인해야 보인다',{c:'hl',d:4.6,s:18,w:600})}
+ ]},
+{title:'배포·모니터링',goal:'앱과 저장소를 클러스터에 올리고, 대시보드 한 화면으로 지금 상태를 판단할 수 있게 한다.',
+ how:['이미지 빌드 → ghcr.io push (<code>scripts/build-push.sh</code>)','PostgreSQL, Redis, Strimzi Kafka(브로커 3, 토픽 2개)','앱 kustomize 배포 (<code>kubectl apply -k k8s/coupon</code>)','kube-prometheus-stack, 수집 대상, 알람, 대시보드'],
+ expect:['모든 Pod Running, Prometheus targets UP','smoke 발급 후 패널마다 값이 채워짐','DLT에 메시지가 들어가면 알람 Firing'],
+ watch:['맨 위 숫자: 누적 ISSUED, consumer lag, DLT','초당 발급 결과의 ERROR 선, p99','파티션별 lag, HikariCP pending'],
+ scenes:[
+ {h:'무엇이 어느 노드에 있나',n:'4단계에서 클러스터에 올린 것들의 배치입니다. Kafka 브로커는 worker-1에 하나, worker-2에 둘입니다. PostgreSQL과 Prometheus는 local-path 볼륨을 쓰기 때문에 처음 뜬 노드에 묶입니다. Traefik은 하나뿐입니다. 이 배치 그림을 기억해 두세요. 6단계에서 worker-2를 비웠을 때 무엇이 멈출지를 이 그림이 그대로 예언합니다.',
+  v:()=>box(50,95,410,330,'',{d:.1})+t(70,125,'worker-1',{w:700,d:.2})+box(500,95,410,330,'',{d:.3})+t(520,125,'worker-2',{w:700,d:.4})
+   +chip(75,145,170,'Kafka broker 0','k',.6)+chip(75,195,170,'coupon-api','a',.8)+chip(75,245,170,'coupon-consumer','a',1)
+   +chip(525,145,170,'Kafka broker 1','k',1.2)+chip(715,145,170,'Kafka broker 2','k',1.3)+chip(525,195,170,'postgres-0','c',1.5,'볼륨 고정')+chip(715,195,170,'prometheus','c',1.6,'볼륨 고정')
+   +chip(525,257,170,'traefik (1개)','hl',1.8)+chip(715,257,170,'coupon-api','a',2)+chip(525,307,170,'coupon-consumer','a',2.1)
+   +t(70,465,'local-path 볼륨을 쓰는 Pod는 처음 뜬 노드에 묶인다',{d:3,s:17})+t(70,500,'이 배치가 6단계 Drill 2와 Drill 4의 결과를 정했다',{c:'hl',d:3.6,s:18,w:600})+t(930,465,'Drill 4 drain 기록 기준',{a:'end',s:13,c:'dim',d:3})},
+ {h:'지표가 흐르는 길',n:'대시보드의 숫자는 다섯 곳에서 옵니다. 앱이 직접 내보내는 지표, PostgreSQL과 Redis 익스포터, 그리고 Kafka의 오프셋과 lag입니다. Prometheus가 주기적으로 모아 저장하고, Grafana가 그림으로 보여 주며, 알람 규칙이 조건을 감시합니다. 어떤 패널이 이상할 때 이 그림에서 출처를 거꾸로 따라가면 원인에 가까워집니다.',
+  v:()=>['coupon-api /actuator/prometheus','coupon-consumer /actuator/prometheus','postgres-exporter','redis-exporter','Kafka 오프셋, consumer lag'].map((s,i)=>box(30,92+i*68,330,50,s,{d:.2+i*.3,sz:14,m:i<2})+ar(362,117+i*68,436,250,{d:1.6})).join('')
+   +box(440,210,180,80,'Prometheus',{c:'a',d:1.8,sub:'주기적으로 수집, 저장'})+ar(622,236,696,175,{d:2.4})+ar(622,264,696,330,{d:2.6})
+   +box(700,135,230,80,'Grafana',{c:'ok',d:2.6,sub:'Coupon Overview 대시보드'})+box(700,290,230,80,'알람 규칙',{c:'bad',d:2.9,sub:'CouponDltMessages'})
+   +dot('M362,117 L440,250 L700,175',{dur:2.4,b:3.2,c:'a'})+dot('M362,385 L440,250 L700,330',{dur:2.4,b:3.6,c:'bad'})
+   +t(30,470,'패널이 이상하면, 이 그림에서 출처를 거꾸로 따라간다',{d:4,s:17})+t(30,505,'예: lag이 높다 → Kafka 오프셋 → consumer → DB 커넥션',{d:4.6,s:15,c:'dim'})},
+ {h:'대시보드 읽기 ① 맨 위 숫자',n:'대시보드는 위에서 아래로 읽습니다. 맨 위 숫자 네 개는 지금 상태의 요약입니다. 누적 ISSUED는 방식별 발급 수, consumer lag은 Kafka에는 있지만 아직 DB에 저장되지 않은 메시지 수입니다. 부하 중에는 올라가도 되지만, 끝나면 0으로 돌아와야 합니다. DLT 적재는 0이 정상이고, 1 이상이면 알람이 울립니다.',
+  v:()=>dashScene('stats','맨 위 숫자 네 개',['누적 ISSUED','방식별 지금까지 발급 수','','consumer lag','DB에 아직 안 들어간 메시지','부하 중 상승 OK, 끝나면 0','','DLT 적재','정상은 0, 1 이상이면 알람'])},
+ {h:'대시보드 읽기 ② 초당 발급 결과',n:'두 번째는 초당 발급 결과입니다. 응답 종류별로 선이 나뉩니다. 부하 테스트에서 사용자 5%는 같은 요청을 다시 보내므로 DUPLICATE가 약 5% 보입니다. 재고가 끝나면 ISSUED가 SOLD_OUT으로 바뀝니다. 장애 실습에서 가장 중요한 것은 ERROR 선입니다. 평소 바닥에 붙어 있다가 장애 순간 떠오르면, 그 구간이 사용자가 503을 받는 시간입니다.',
+  v:()=>dashScene('rate','초당 발급 결과',['선 = 응답 종류','ISSUED: 발급 성공','DUPLICATE: 재요청 (약 5%)','SOLD_OUT: 재고 소진 후','ERROR: 503 = 장애 신호','','봐야 할 것','ERROR 선이 바닥에서','떠오르는 순간과 길이'])},
+ {h:'대시보드 읽기 ③ 발급 지연',n:'세 번째는 지연입니다. p50은 보통 사용자가 기다리는 시간, p99는 가장 운 나쁜 1%가 기다리는 시간입니다. 평균은 문제를 숨기므로 p99를 봅니다. A 방식은 평소 p99가 수십 밀리초입니다. 이 선이 초 단위로 튀면 무언가를 타임아웃까지 기다리고 있다는 뜻입니다. Drill 2와 Drill 3이 그런 모습이었습니다.',
+  v:()=>dashScene('lat','발급 지연 p99 / p50',['p50: 보통 사용자','p99: 가장 느린 1%','','장애는 p99에 먼저 보인다','','A 정상: p99 수십 ms','C 한계 근처: 수백 ms','초 단위로 튐:','타임아웃까지 기다리는 중'])},
+ {h:'대시보드 읽기 ④ 파티션별 lag',n:'네 번째는 파티션별 consumer lag입니다. 선 여섯 개가 비슷하게 움직이면 메시지가 파티션에 고르게 나뉘고 있다는 뜻입니다. 부하 중에 올라갔다가 끝나고 0으로 내려오면 consumer가 결국 따라잡은 것입니다. 부하 내내 오르기만 한다면 consumer의 저장 속도가 발급 속도보다 느린 것이고, Drill 5에서 실제로 그랬습니다.',
+  v:()=>dashScene('lag','consumer lag (파티션별)',['선 6개 = 파티션 6개','','같이 움직임:','메시지가 고르게 분산','','오르기만 함:','consumer가 못 따라감','','내려와서 0: 따라잡음'])},
+ {h:'대시보드 읽기 ⑤ DB 커넥션',n:'다섯 번째는 DB 커넥션 풀입니다. active는 지금 사용 중인 커넥션, pending은 커넥션을 얻으려고 기다리는 요청입니다. pending이 0보다 크면 DB 쪽이 병목입니다. 5단계에서 C 방식은 active가 풀 한도인 10에 붙고 pending이 수백까지 쌓였습니다. A 방식에서는 consumer만 DB를 쓰므로 api 쪽 pending은 0입니다.',
+  v:()=>dashScene('hik','DB 커넥션 (HikariCP)',['active: 사용 중인 커넥션','pending: 기다리는 요청','','pending > 0 = DB 병목','','C 방식 측정 때:','active가 한도 10에 붙고','pending이 수백까지','A: api는 DB를 안 씀'])},
+ {h:'대시보드 읽기 ⑥ 일이 어디로 가나',n:'맨 아래 세 패널은 일이 어디로 가는지 보여 줍니다. PostgreSQL 초당 커밋, Redis 초당 명령, Pod별 JVM 힙입니다. 부하를 걸었는데 Redis만 바쁘고 DB 커밋은 천천히 따라온다면, A 방식이 설계대로 동작하는 것입니다. 힙은 오르내리는 톱니 모양이 정상이고, 계속 오르기만 하면 메모리 누수를 의심합니다.',
+  v:()=>dashScene('bottom','일이 어디로 가나',['PostgreSQL: 초당 커밋','Redis: 초당 명령','JVM heap: Pod 메모리','','A 정상: Redis가 먼저 바쁘고','DB 커밋은 천천히 따라옴','','heap: 톱니 모양이 정상','계속 오르면 누수 의심'])},
+ {h:'알람: CouponDltMessages',n:'알람은 하나만 걸었습니다. 최근 5분 동안 DLT 토픽에 메시지가 하나라도 늘면 울립니다. DLT에 들어갔다는 것은 사용자는 200을 받았는데 DB에 저장되지 못한 발급이 있다는 뜻이므로, 사람이 바로 봐야 합니다. 증가량 기준이라 재처리 후 새 메시지가 없으면 5분 뒤 꺼집니다. Drill 4b에서 이 알람과 재처리 절차를 실제로 확인했습니다.',
+  v:()=>term(40,96,880,[{t:'alert: CouponDltMessages',c:'hl'},'expr: sum(increase(kafka_topic_partition_current_offset','        {topic="coupon.issued.DLT"}[5m])) > 0'],{d:.2,step:.5,gap:30})
+   +box(40,240,880,88,'CouponDltMessages · FIRING',{c:'bad',d:2,sub:'최근 5분 사이 DLT에 메시지 유입 → replay-dlt.sh로 재처리',lc:'bad'})
+   +t(40,385,'DLT = 200을 받았지만 DB에 저장되지 못한 발급',{d:3,s:18})+t(40,425,'증가량 기준이라 재처리 후 새 메시지가 없으면 5분 뒤 꺼진다',{d:3.6,s:17,c:'dim'})
+   +t(40,475,'알람은 "사람이 지금 봐야 하는 것"에만 건다',{c:'hl',d:4.2,s:18,w:600})}
+ ]},
+{title:'부하 테스트',goal:'같은 조건에서 A와 C의 처리량과 지연을 재고, 빠른 만큼 정확한지 검증한다.',
+ how:['<code>run.sh</code>: 워밍업 → 새 이벤트(재고 10,000) → k6 본 측정','닫힌 모델: VU 200 × 10만 건','열린 모델: 초당 800건, 1,200건 × 2분','맥미니 CPU 평균 90% 초과면 무효, 매회 <code>verify.sh</code>'],
+ expect:['C: 한 행 잠금 때문에 TPS 상한이 있다','A: 같은 부하에서 지연이 훨씬 낮다','모든 회차 ISSUED = 10,000, verify PASS'],
+ watch:['k6 요약: TPS, p99, 실패, dropped, 최대 VU','Grafana: HikariCP pending(C), 파티션별 lag(A)','맥미니 CPU 기록 (측정 유효성)'],
+ scenes:[
+ {h:'닫힌 모델과 열린 모델',n:'부하를 거는 방식이 두 가지입니다. 닫힌 모델은 가상 사용자 200명이 응답을 받아야 다음 요청을 보냅니다. 서버가 빠를수록 더 세게 밀어붙이므로, 결국 가장 약한 곳, 여기서는 맥미니 CPU까지 포화시킵니다. 열린 모델은 응답과 상관없이 초당 정해진 수만큼 요청을 시작합니다. 실제 선착순 오픈처럼, 서버가 느리면 기다리는 사용자가 쌓입니다.',
+  v:()=>t(40,110,'닫힌 모델 (VU 200)',{w:700,d:.1,s:19})+t(40,138,'응답이 와야 다음 요청. 서버가 빠르면 더 세게 민다',{c:'dim',s:15,d:.3})
+   +[0,1,2,3].map(i=>`<circle class="f" cx="80" cy="${170+i*22}" r="8" style="--d:${.4+i*.1}s;fill:${C('a')}"/>`+dot(`M92,${170+i*22} L640,205 L92,${170+i*22}`,{dur:2.2,b:.8+i*.55,r:5})).join('')
+   +box(640,165,160,80,'서버',{d:.5})+t(820,212,'속도 = 서버가 정함',{s:14,c:'dim',d:1})
+   +`<line class="f" x1="40" x2="920" y1="280" y2="280" style="--d:1.2s;stroke:${C('line')}"/>`
+   +t(40,320,'열린 모델 (초당 N건)',{w:700,d:1.4,s:19})+t(40,348,'응답과 상관없이 일정하게 시작. 느리면 대기 VU가 쌓인다',{c:'dim',s:15,d:1.6})
+   +Array.from({length:8},(_,i)=>dot('M60,420 L640,420',{dur:2,b:2+i*.25,c:'c',r:5})).join('')+box(640,380,160,80,'서버',{d:1.8})
+   +t(820,412,'대기 VU 2,000',{s:14,c:'dim',d:2.4})+t(820,432,'넘으면 dropped',{s:14,c:'bad',d:2.4})
+   +t(40,505,'선착순 오픈은 열린 모델에 가깝다: 사용자는 서버를 기다려 주지 않는다',{c:'hl',d:3.4,s:17})},
+ {h:'닫힌 모델 결과: 처리량',n:'닫힌 모델 결과입니다. C는 네 번 모두 약 1,030 TPS에서 멈췄고, 회차 간 차이가 1.3%뿐입니다. 이렇게 일정하다는 것은 하드웨어가 아니라 구조, 즉 한 행 잠금이 상한을 정한다는 증거입니다. A는 2,600에서 3,000 TPS를 냈지만 그동안 맥미니 CPU가 96%였습니다. 측정 도구가 먼저 한계에 닿았으므로 이 값은 무효이고, A의 상한은 이보다 높다고만 말할 수 있습니다.',
+  v:()=>{const base=440,sc=v=>v/3200*300;let g=[1000,2000,3000].map((v,i)=>`<line class="f" x1="90" x2="560" y1="${base-sc(v)}" y2="${base-sc(v)}" style="--d:.1s;stroke:${C('line')};stroke-dasharray:3 4"/>`+t(80,base-sc(v)+5,v.toLocaleString(),{a:'end',s:13,c:'dim',m:1,d:.1})).join('')+`<line class="f" x1="90" x2="560" y1="${base}" y2="${base}" style="stroke:${C('dim')}"/>`;
+   [1019,1031,1028,1032].forEach((v,i)=>g+=bar(130+i*44,base,34,sc(v),'c',.4+i*.2));[2604,2837,2800,3075].forEach((v,i)=>g+=`<rect class="grow" x="${340+i*44}" y="${base-sc(v)}" width="34" height="${sc(v)}" rx="4" style="--d:${1.4+i*.2}s;fill:url(#hatch)"/>`);
+   g+=t(196,base+30,'C (4회)',{a:'middle',w:600,c:'c',d:.4})+t(406,base+30,'A (4회)',{a:'middle',w:600,c:'a',d:1.4})+t(196,base-sc(1032)-12,'≈ 1,028',{a:'middle',m:1,s:15,d:1.2})+t(406,base-sc(3075)-12,'≥ 2,829 (무효)',{a:'middle',m:1,s:15,d:2.4,c:'bad'});
+   return g+t(600,140,'C: 1,019 ~ 1,032 TPS',{w:700,c:'c',d:2.8})+t(600,170,'회차 간 편차 1.3%',{s:16,d:3})+t(600,196,'한 행 잠금이 정한 상한',{s:16,d:3.1,c:'dim'})
+   +t(600,260,'A: 2,604 ~ 3,075 TPS',{w:700,c:'a',d:3.8})+t(600,290,'맥미니 CPU 평균 96%',{s:16,d:4,c:'bad'})+t(600,316,'측정 도구가 먼저 포화',{s:16,d:4.1,c:'dim'})
+   +t(600,380,'빗금 = 무효 측정',{s:15,d:4.6,c:'dim'})+t(600,420,'A의 상한은 "2,829 이상"까지만',{s:16,d:5,c:'hl'})}},
+ {h:'열린 모델 결과: 같은 부하에서의 p99',n:'열린 모델에서는 같은 부하를 주고 지연을 비교합니다. 세로축은 로그 눈금입니다. 초당 800건에서 p99는 A 11밀리초, C 594밀리초입니다. 초당 1,200건은 C의 상한을 넘는 부하라 C가 무너졌습니다. p99 3초, 요청 9.9% 실패, 1만 1천 건 이상은 시작조차 못 했습니다. A는 25밀리초로 거의 변하지 않았습니다.',
+  v:()=>{const y=v=>460-80*Math.log10(v);let g=[[1,'1ms'],[10,'10ms'],[100,'100ms'],[1000,'1s'],[10000,'10s']].map(([v,l])=>`<line class="f" x1="90" x2="700" y1="${y(v)}" y2="${y(v)}" style="stroke:${C('line')};stroke-dasharray:3 4"/>`+t(80,y(v)+5,l,{a:'end',s:13,c:'dim',m:1})).join('');
+   [[130,11.4,'a','11.4ms'],[230,593.8,'c','594ms'],[440,25.4,'a','25.4ms'],[540,2990,'c','2.99s']].forEach(([x,v,c,l],i)=>{g+=bar(x,460,80,460-y(v),c,.5+i*.6)+t(x+40,y(v)-10,l,{a:'middle',m:1,s:15,d:1+i*.6,w:500})});
+   g+=t(220,495,'초당 800건',{a:'middle',w:600,d:.4})+t(530,495,'초당 1,200건',{a:'middle',w:600,d:.4})+t(130,120,'■ A',{c:'a',s:15,d:.2})+t(190,120,'■ C',{c:'c',s:15,d:.2});
+   return g+t(730,170,'C @ 1,200/s',{w:700,c:'bad',d:3.4})+rows(730,205,['실패 9.9%','dropped 11,719건','대기 VU 2,000 전부','p50조차 1.34s'],{d:3.6,step:.4,gap:30,sz:16})+t(730,355,'A @ 1,200/s',{w:700,c:'ok',d:5.2})+rows(730,390,['실패 0, dropped 0','최대 VU 42'],{d:5.4,step:.4,gap:30,sz:16})}},
+ {h:'대시보드로 원인 찾기',n:'왜 이런 차이가 나는지는 대시보드가 알려 줍니다. C를 측정하는 동안 DB 커넥션 active가 풀 한도 10에 붙어 있었고, pending이 380까지 쌓였습니다. 커넥션이 잠금을 기다리며 묶여 있는 것입니다. A를 측정하는 동안에는 consumer lag이 파티션당 약 1,500까지 쌓였다가 수십 초 만에 0으로 돌아왔습니다. DB 작업을 뒤로 미룬 흔적입니다.',
+  v:()=>panel(40,95,430,250,'C 측정 중: HikariCP (pod당)',.1)+spark(60,135,390,180,[0,0,10,10,10,10,10,10,10,10,10,10,10,6,0],{c:'c',d:.5,max:400})+spark(60,135,390,180,[0,0,60,150,230,290,330,360,380,370,360,300,150,20,0],{c:'bad',d:.9,max:400,area:1})
+   +t(70,330,'active = 10 (한도)',{c:'c',s:14,d:1.6})+t(300,170,'pending ~380',{c:'bad',s:14,d:2})
+   +panel(490,95,430,250,'A 측정 중: consumer lag (파티션별)',.3)+['a','c','ok','bad','k','hl'].map((c,i)=>spark(510,135,390,180,[0,200,600,1000,1300,1450+i*15,1400,1100,700,350,120,0,0,0,0].map(v=>v*(1-i*.02)),{c,d:2.4+i*.08,max:1700,sw:1.5})).join('')
+   +t(520,170,'최대 약 1,500',{s:14,d:3.2})+t(860,330,'수십 초 뒤 0',{a:'end',c:'ok',s:14,d:3.6})
+   +t(40,400,'C: 커넥션이 잠금을 기다리며 묶임. 풀을 늘려도 한 행 직렬화는 그대로',{d:4.2,s:17})+t(40,438,'A: DB 일은 Kafka에 쌓아 두고, consumer가 수십 초 안에 따라잡음',{d:4.8,s:17})
+   +t(40,490,'모양 재현: M4 리포트 수치 기준',{s:13,c:'dim',d:.2})},
+ {h:'DB가 하는 일의 양은 같다',n:'흥미로운 점은 DB가 하는 일의 양이 두 방식에서 같다는 것입니다. 둘 다 PostgreSQL 커밋은 초당 최대 1,000에서 1,200 정도였습니다. 차이는 그 일을 언제 하느냐입니다. C에서는 사용자가 커밋이 끝날 때까지 기다리고, A에서는 응답을 먼저 주고 커밋은 뒤에서 합니다. A는 DB를 빠르게 만든 것이 아니라 사용자 응답에서 분리한 것입니다.',
+  v:()=>t(40,115,'두 방식 모두 PostgreSQL 최대 약 1,000 ~ 1,200 commit/s',{w:600,d:.2,s:19})
+   +t(40,180,'C',{w:700,c:'c',s:22,d:.6})+[['요청',60],['잠금 대기',240],['INSERT·COMMIT',140]].reduce((a,[l,w],i)=>{a.g+=box(a.x,152,w,48,l,{d:.8+i*.4,sz:14,c:i===1?'bad':'line'});a.x+=w+6;return a},{x:90,g:''}).g
+   +ar(538,176,600,176,{d:2.2})+box(604,152,110,48,'응답',{c:'c',d:2.4,sz:15})+t(90,232,'사용자가 기다리는 시간',{c:'hl',s:14,d:2.6})+hl(84,146,636,60,2.6)
+   +t(40,320,'A',{w:700,c:'a',s:22,d:3.2})+box(90,292,90,48,'Lua',{d:3.4,sz:14})+box(186,292,110,48,'Kafka ack',{d:3.6,sz:14,c:'k'})+ar(298,316,330,316,{d:3.8})+box(334,292,90,48,'응답',{c:'a',d:3.9,sz:15})
+   +hl(84,286,346,60,4.1)+box(560,292,220,48,'consumer INSERT·COMMIT',{d:4.6,sz:14})+t(560,372,'응답 뒤에 일어남',{s:14,c:'dim',d:4.8})
+   +t(40,450,'A는 DB를 빠르게 만든 게 아니라, 사용자 응답에서 분리했다',{c:'hl',d:5.4,s:19,w:600})},
+ {h:'결과를 읽는 순서',n:'부하 테스트 결과를 읽을 때는 순서가 있습니다. 먼저 맥미니 CPU 기록으로 측정이 유효한지 판정합니다. 다음으로 k6 요약에서 처리량, p99, 실패, dropped를 보고, Grafana에서 병목 위치를 찾고, 마지막으로 verify.sh로 빨랐던 만큼 정확했는지 확인합니다. M4에서는 12회 모두 발급이 정확히 1만 건이었고 verify를 통과했습니다.',
+  v:()=>[['맥미니 CPU 기록','측정이 유효한가? (평균 90% 넘으면 무효)'],['k6 요약','TPS, p99, 실패, dropped, 최대 VU'],['Grafana','병목이 어디인가? (Hikari, lag, TPS)'],['verify.sh','빨랐던 만큼 정확했나?']]
+   .map((r,i)=>`<g class="f" style="--d:${.3+i*.8}s"><circle cx="64" cy="${130+i*72}" r="18" style="fill:${C('panel')};stroke:${C('hl')};stroke-width:2"/><text x="64" y="${136+i*72}" text-anchor="middle" class="mono" style="font-size:16px;fill:${C('fg')}">${i+1}</text></g>`+t(100,128+i*72,r[0],{w:700,d:.3+i*.8,s:19})+t(100,154+i*72,r[1],{c:'dim',d:.4+i*.8,s:16})).join('')
+   +box(560,110,360,200,'',{d:3.6,c:'ok'})+t(740,160,'M4 결과',{a:'middle',c:'dim',s:15,d:3.8})+t(740,210,'12 / 12 PASS',{a:'middle',s:36,w:700,c:'ok',d:4})+t(740,255,'매회 ISSUED = DB = 10,000',{a:'middle',s:16,d:4.4})+t(740,282,'DLT 0, 최종 lag 0',{a:'middle',s:15,c:'dim',d:4.6})
+   +t(40,460,'성능 숫자는 정합성(verify PASS)이 같이 있을 때만 의미가 있다',{c:'hl',d:5.2,s:18,w:600})}
+ ]},
+{title:'장애 실습',goal:'일부러 장애를 내고, 설계가 약속한 것(초과 0, fail-closed, 복구 가능)이 지켜지는지, 복구 절차가 실제로 동작하는지 확인한다.',
+ how:['가설을 먼저 쓴다','초당 200건 × 4분 부하, 1분 후 장애 주입 (Drill 5는 800/s × 5분)','관찰 → 복구 → <code>verify.sh</code>','가설과 다른 점을 리포트에 기록'],
+ expect:['Kafka 1대: 영향 없음 / 2대: 503','Redis 유실: 503 후 재적재','노드 drain: 그 노드의 상태 저장 Pod가 영향','어느 경우든 200 받은 발급은 DB에 남는다'],
+ watch:['k6: <code>result_error</code>(503), <code>status_network</code>, p99, dropped','Grafana: ERROR 선, p99, lag, DLT','verify: FAIL이면 어긋남의 방향'],
+ scenes:[
+ {h:'모든 Drill의 틀',n:'장애 실습은 모두 같은 틀을 따릅니다. 먼저 무슨 일이 일어날지 가설을 씁니다. 초당 200건 부하를 걸고 1분 뒤 장애를 주입한 다음, k6와 대시보드로 관찰합니다. 복구 후 verify.sh로 정합성을 확인하고, 마지막으로 가설과 비교합니다. 가장 많이 배우는 곳은 가설과 결과가 달랐던 지점입니다.',
+  v:()=>{const P=[[40,120],[270,120],[500,120],[730,120],[730,270],[500,270],[270,270]],L=['가설 쓰기','부하 시작 (200/s)','1분 후 장애 주입','관찰: k6, Grafana','복구','verify.sh','가설과 비교'];
+   let g=P.map(([x,y],i)=>box(x,y,190,70,L[i],{d:.3+i*.5,c:i===6?'hl':i===2?'bad':'line',sz:16})).join('');
+   g+=[[230,155,268,155],[460,155,498,155],[690,155,728,155],[825,192,825,268],[728,305,692,305],[498,305,462,305]].map((a,i)=>ar(...a,{d:.6+i*.5})).join('');
+   return g+t(40,420,'가장 많이 배우는 곳: 가설과 결과가 달랐던 지점',{c:'hl',d:4,s:19,w:600})+t(40,460,'그래서 리포트마다 "가설과 다른 점"을 따로 적었다',{c:'dim',d:4.6,s:16})}},
+ {h:'Drill 1: Kafka 브로커 1대',n:'Drill 1은 Kafka 브로커 하나를 죽였습니다. 가설은 리더가 바뀌는 동안 일부 요청이 503을 받는다는 것이었습니다. 실제로는 503이 한 건도 없었고, 가장 느린 요청이 0.5초였습니다. 복제 3, 최소 동기 복제 2 구성이라 2대로도 쓰기가 계속됐고, 정상 종료 과정에서 리더가 미리 넘어갔기 때문입니다. 대시보드에서는 ERROR 선이 그대로이고 p99만 살짝 튀는 모습을 봐야 합니다.',
+  v:()=>[0,1,2].map(i=>box(40+i*140,110,120,70,'broker '+i,{c:'k',d:.2+i*.2})).join('')+`<g class="f" style="--d:1.2s"><line x1="50" y1="115" x2="150" y2="175" style="stroke:${C('bad')};stroke-width:4"/><line x1="150" y1="115" x2="50" y2="175" style="stroke:${C('bad')};stroke-width:4"/></g>`
+   +t(100,210,'삭제 → 2초 만에 재시작',{a:'middle',s:14,c:'ok',d:2})+t(40,260,'복제 3, min.insync.replicas=2',{m:1,s:15,d:2.4})+t(40,288,'→ 2대만 있어도 쓰기 가능',{s:16,d:2.6})
+   +t(500,110,'가설',{c:'dim',s:15,d:3})+t(500,140,'리더 이동 중 일부 503',{s:18,d:3.2})+t(500,195,'결과',{c:'dim',s:15,d:3.8})+t(500,225,'503 0건, 최대 지연 496ms',{s:18,w:700,c:'ok',d:4})
+   +rows(500,275,['p99 잠깐 약 35ms로 튐','consumer lag 최대 6','verify PASS'],{d:4.6,step:.4,gap:30,sz:16})
+   +t(40,430,'봐야 할 것: ERROR 선은 그대로, p99만 작은 튐',{c:'hl',d:5.8,s:18,w:600})+t(40,468,'정상 종료(SIGTERM) 때 리더를 미리 넘겨서 빨랐다. 전원 차단이면 더 길 수 있다',{c:'dim',d:6.4,s:15})},
+ {h:'Drill 2: Kafka 브로커 2대 (과반 상실)',n:'Drill 2는 브로커 두 대를 죽여 과반을 잃게 했습니다. 예상대로 발행이 3초 타임아웃에 걸려 503이 2,630건 났고, p99는 2.8초였습니다. 그런데 verify가 실패했습니다. DB가 Redis보다 2명 많았습니다. 503을 받은 사용자의 메시지가 브로커 복구 후 실제로 저장된 것입니다. 타임아웃은 실패가 아니라 결과를 모른다는 뜻이라는 것을 이 drill에서 배웠습니다.',
+  v:()=>`<line class="f" x1="60" x2="900" y1="190" y2="190" style="stroke:${C('dim')};stroke-width:2"/>`+[[90,'11:09:3x','브로커 1, 2 삭제','bad'],[310,'37.2','두 사용자 판정, 발행 시작','fg'],[560,'40.2','3초 타임아웃 → Redis 되돌림 → 503','c'],[820,'이후','메시지가 살아남아 DB 저장','ok']]
+   .map(([x,tm,l,c],i)=>`<circle class="f" cx="${x}" cy="190" r="8" style="--d:${.4+i*.8}s;fill:${C(c)}"/>`+t(x,i%2?240:160,tm,{a:'middle',m:1,s:14,c:'dim',d:.4+i*.8})+t(x,i%2?266:134,l,{a:'middle',s:15,c,d:.5+i*.8})).join('')
+   +box(40,310,270,80,'ERROR(503) 2,630',{c:'c',d:3.6,sub:'요청의 5.5%'})+box(330,310,250,80,'p99 2.81s',{c:'c',d:3.9,sub:'타임아웃 3초 대기'})+box(600,310,320,80,'verify FAIL',{c:'bad',d:4.2,sub:'DB 42,931 > Redis 42,929'})
+   +t(40,440,'DB > Redis = 503을 받았지만 실제로는 저장됨 → reconcile-redis.sh',{d:5,s:17})+t(40,480,'교훈: 타임아웃은 "실패"가 아니라 "결과를 모름"',{c:'hl',d:5.6,s:19,w:600})},
+ {h:'Drill 3·3b: Redis 재시작',n:'Drill 3은 Redis를 재시작해 데이터를 모두 날렸습니다. 재고 키가 사라지자 앱은 설계대로 503을 냈지만, 응답이 최대 10초까지 걸렸습니다. Redis 명령 타임아웃 기본값이 60초였기 때문입니다. 500밀리초로 줄인 Drill 3b에서는 p99가 108밀리초로 내려왔습니다. 재적재는 발급자 Set을 먼저 채우고 재고 키를 마지막에 만드는 순서로, 트래픽 중에도 중복 없이 성공했습니다.',
+  v:()=>t(40,110,'',{})+t(220,110,'Drill 3',{a:'middle',w:700,d:.2})+t(220,132,'타임아웃 기본 60초',{a:'middle',s:13,c:'dim',d:.2})+t(380,110,'Drill 3b',{a:'middle',w:700,d:.2,c:'ok'})+t(380,132,'타임아웃 500ms',{a:'middle',s:13,c:'dim',d:.2})
+   +[['p99','4.34s','108ms'],['최대 지연','10s','538ms'],['k6 연결 오류','36','0'],['최대 VU','734','101'],['verify','PASS','PASS']].map((r,i)=>t(40,180+i*48,r[0],{d:.6+i*.4,s:16,c:'dim'})+t(220,180+i*48,r[1],{a:'middle',m:1,d:.7+i*.4,c:i<4?'bad':'ok'})+t(380,180+i*48,r[2],{a:'middle',m:1,d:.9+i*.4,c:'ok',w:500})).join('')
+   +t(520,110,'재적재 순서 (reseed-redis.sh)',{w:700,d:3})+box(520,135,400,64,'1. 발급자 Set 채우기 (DB 기준)',{d:3.4,c:'a',sz:15})+ar(720,201,720,231,{d:3.8})+box(520,233,400,64,'2. 재고 키를 마지막에 생성',{d:4,c:'hl',sz:15})
+   +t(520,335,'재고 키가 없으면 503이므로',{s:15,d:4.6})+t(520,360,'키가 생기는 순간이 곧 "발급 재개"',{s:15,d:4.8})+t(520,400,'3b: k6 ISSUED = DB = Set = 28,959',{s:15,c:'ok',d:5.2,m:0})
+   +t(40,470,'교훈: fail-closed는 "빨리" 실패해야 의미가 있다',{c:'hl',d:5.8,s:19,w:600})},
+ {h:'Drill 4: worker-2 비우기 (drain)',n:'Drill 4는 노드 하나를 통째로 비웠습니다. 4단계의 배치 그림대로 일이 벌어졌습니다. 하나뿐인 Traefik이 옮겨 가는 동안 입구가 없어 연결 오류가 847건 났고, Prometheus는 볼륨 때문에 옮겨 가지 못해 대시보드에 구멍이 생겼습니다. 반면 PostgreSQL이 멈춘 동안에도 A 방식은 계속 200을 줬습니다. 요청 경로에 DB가 없기 때문입니다.',
+  v:()=>t(40,105,'kubectl drain lima-worker-2',{m:1,s:15,c:'hl',d:.1})+[['traefik (1개)','옮기는 동안 입구 없음 → k6 연결 오류 847','bad'],['prometheus','볼륨 때문에 못 옮김 → 대시보드에 구멍','bad'],['postgres-0','멈춤. 그래도 A는 계속 200 (DLT 0)','ok'],['Kafka broker 2','PDB가 eviction 거부 → drain이 끝나지 않음','c'],['coupon-api, consumer','다른 노드로 이동, 문제없음','dim']]
+   .map((r,i)=>chip(40,130+i*62,230,r[0],r[2]==='dim'?'line':r[2],.4+i*.7)+ar(274,149+i*62,316,149+i*62,{d:.6+i*.7})+t(324,155+i*62,r[1],{d:.7+i*.7,s:16,c:r[2]==='dim'?'dim':'fg'})).join('')
+   +t(40,470,'교훈: 입구(Traefik)와 관측(Prometheus)도 장애 영역이다',{c:'hl',d:4.4,s:19,w:600})+t(40,505,'verify PASS: 200 받은 43,753건은 모두 DB에 있었다',{c:'ok',d:5,s:16})},
+ {h:'Drill 4b: DLT 재처리',n:'Drill 4b는 복구 절차 자체를 검증했습니다. DLT에 테스트 메시지 한 건을 넣고 replay 스크립트로 원래 토픽에 다시 보냈습니다. consumer가 DB에 저장해 48명이 49명이 됐고, 두 번째 실행은 0건으로 같은 메시지를 다시 처리하지 않았습니다. 재처리는 DB만 바꾸므로 reconcile로 Redis를 맞춘 뒤 verify가 통과했습니다. Drill 4 때는 이 스크립트가 동작하지 않았었습니다.',
+  v:()=>{const B=[['DLT (1건)','bad'],['replay-dlt.sh','hl'],['coupon.issued','k'],['consumer','line'],['DB 48 → 49','ok']];let g=B.map((b,i)=>box(30+i*186,130,166,64,b[0],{c:b[1],d:.3+i*.5,sz:15})+(i<4?ar(198+i*186,162,214+i*186,162,{d:.5+i*.5}):'')).join('');
+   g+=dot('M110,162 L860,162',{dur:3,b:2.8,c:'hl'});
+   return g+box(30,250,420,64,'replay-dlt.sh 다시 실행 → 읽은 메시지 0',{d:3.4,c:'ok',sz:15})+box(500,250,420,64,'reconcile-redis.sh 46 → Redis에 1명 반영',{d:4,sz:15})
+   +box(500,340,420,64,'verify.sh redis 46 → PASS',{d:4.6,c:'ok',sz:16})+t(30,365,'두 번 실행해도 안전 (consumer group 오프셋)',{s:15,c:'dim',d:3.8})
+   +t(30,470,'교훈: 한 번도 실제로 돌려 보지 않은 runbook은 믿을 수 없다',{c:'hl',d:5.2,s:19,w:600})}},
+ {h:'Drill 5: HPA 확장과 축소',n:'Drill 5는 HPA입니다. 초당 800건 부하가 시작되자 CPU가 목표 70%의 네 배가 넘는 328%까지 올랐고, 같은 분 안에 Pod가 2개에서 4개로 늘었습니다. 새 Pod가 트래픽을 받기까지 약 31초가 걸렸고, 부하가 끝나고 60초 뒤 다시 2개로 줄었습니다. 그런데 consumer는 늘지 않아 lag이 계속 쌓였습니다. 첫 회차에서는 에러를 받았는데 Redis에는 발급으로 남은 사용자 50명이 생겼습니다.',
+  v:()=>{const cpu=[0,1,40,328,222,213,195,295,228,167,142,125,119,117,115,115,112,114,114,117,117,60,5,0,0,0],rep=[2,2,2,2,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,2,2],lag=[0,0,0,1,3,5,7,9,11,13,15,17,18,20,21,23,22,20,15,9,4,1,0,0,0,0];
+   let g=panel(40,92,620,150,'coupon-api CPU (요청 대비 %)',.1)+`<line class="f" x1="50" x2="650" y1="${112+120-120*70/340}" y2="${112+120-120*70/340}" style="stroke:${C('hl')};stroke-dasharray:5 4"/>`+t(652,112+120-120*70/340-4,'70%',{a:'end',s:12,c:'hl'})+spark(50,112,600,120,cpu,{c:'c',d:.4,max:340,area:1})+t(130,124,'328%',{s:14,w:600,c:'c',d:1.4});
+   g+=panel(40,252,620,90,'Pod 수',.3)+spark(50,276,600,56,rep,{c:'a',d:1,max:4.4,sw:3})+t(60,292,'4',{s:12,c:'dim',d:1})+t(140,330,'2 → 4',{s:13,c:'a',d:2,w:600})+t(600,330,'60초 뒤 2',{a:'end',s:13,c:'a',d:2.4});
+   g+=panel(40,352,620,150,'consumer lag (파티션당, 천 건)',.5)+spark(50,374,600,118,lag,{c:'k',d:1.8,max:25,area:1})+t(420,392,'최대 약 23K',{s:14,c:'k',d:2.8});
+   return g+t(940,110,'모양 재현 (event 48·49)',{a:'end',s:12,c:'dim'})+rows(690,150,[{t:'CPU 328% / 목표 70%',w:700},'같은 분 안에 2 → 4개','새 Pod Ready 약 31초','종료 60초 뒤 2개로'],{d:3,step:.4,gap:30,sz:16})
+   +rows(690,300,[{t:'consumer는 그대로',w:700,c:'k'},'저장 초당 약 350건','발급 초당 약 760건'],{d:4.6,step:.4,gap:28,sz:15})
+   +rows(690,420,[{t:'1회차: ERROR 53',w:700,c:'bad'},'Redis > DB 50명'],{d:5.8,step:.4,gap:28,sz:15})}},
+ {h:'어긋남의 방향이 원인을 말해 준다',n:'verify가 실패했을 때 가장 먼저 볼 것은 어긋남의 방향입니다. DB가 Redis보다 많으면 503을 받은 발급이 실제로 저장된 경우였습니다. Redis가 더 많고 사용자가 200을 받았다면 DLT를 확인합니다. Redis가 더 많은데 사용자가 에러를 받았다면, Lua는 실행됐지만 응답이 타임아웃된 경우입니다. 방향마다 복구 스크립트가 다릅니다.',
+  v:()=>t(40,110,'verify FAIL',{c:'dim',s:14,d:.1})+t(250,110,'무슨 일이 있었나',{c:'dim',s:14,d:.1})+t(680,110,'복구',{c:'dim',s:14,d:.1})+`<line class="f" x1="40" x2="920" y1="122" y2="122" style="stroke:${C('line')}"/>`
+   +[['DB > Redis','503을 받았는데 실제로 저장됨','Kafka 타임아웃 · Drill 2','reconcile-redis.sh'],['Redis > DB (200)','200을 받았는데 DB 저장 실패','DLT · Drill 4b','replay-dlt.sh → reconcile'],['Redis > DB (에러)','에러를 받았는데 Redis에는 발급','Redis 타임아웃 · Drill 5','REMOVE_REDIS_ONLY=1']]
+   .map((r,i)=>t(40,170+i*92,r[0],{w:700,d:.6+i*1.1,c:'c'})+t(250,170+i*92,r[1],{d:.8+i*1.1,s:17})+t(250,198+i*92,r[2],{d:.9+i*1.1,s:14,c:'dim'})+t(680,170+i*92,r[3],{m:1,s:14,d:1+i*1.1,c:'ok'})).join('')
+   +t(40,470,'세 경우 모두 원인은 타임아웃의 "결과를 모름"이었다',{c:'hl',d:4.6,s:18,w:600})+t(40,505,'verify FAIL은 끝이 아니라 단서다',{d:5.2,s:16})},
+ {h:'Drill을 볼 때 읽는 순서',n:'마지막으로 장애 실습을 볼 때의 읽는 순서입니다. k6 요약에서 사용자가 무엇을 받았는지, 대시보드에서 언제 어디서 일어났는지, verify에서 데이터가 맞는지, 로그에서 왜 그랬는지를 봅니다. 로그는 Pod와 함께 사라지므로 가장 먼저 챙겨야 합니다. 모든 drill에서 200을 받은 발급은 한 건도 잃지 않았고, 초과 발급과 중복 발급도 없었습니다.',
+  v:()=>[['k6 요약','사용자가 무엇을 받았나','result_error, status_network, p99, dropped'],['Grafana','언제, 어디서','ERROR 선 → p99 → lag → DLT'],['verify.sh','데이터가 맞나','FAIL 줄과 어긋남의 방향'],['로그','왜 그랬나','Pod가 사라지기 전에 먼저 챙긴다']]
+   .map((r,i)=>`<g class="f" style="--d:${.3+i*.8}s"><circle cx="64" cy="${130+i*74}" r="18" style="fill:${C('panel')};stroke:${C('hl')};stroke-width:2"/><text x="64" y="${136+i*74}" text-anchor="middle" class="mono" style="font-size:16px;fill:${C('fg')}">${i+1}</text></g>`+t(100,128+i*74,r[0]+'  ·  '+r[1],{w:700,d:.3+i*.8,s:18})+t(100,154+i*74,r[2],{c:'dim',d:.4+i*.8,s:15,m:i===0})).join('')
+   +t(40,460,'모든 Drill의 결론',{c:'dim',s:14,d:3.8})+t(40,494,'200을 받은 발급은 한 건도 잃지 않았다. 초과·중복 발급 0',{c:'ok',d:4.2,s:19,w:700})}
+ ]}
+];
+
+/* 플레이어 */
+const $=id=>document.getElementById(id);
+const stage=$('stage'),cap=$('caption'),barEl=$('bar'),playBtn=$('play'),voiceBtn=$('voice');
+let ch=0,sc=0,playing=false,elapsed=0,last=0,voice=false,spoken=false,raf=0;
+const dur=s=>Math.min(26,Math.max(9,s.n.length/7+3));
+const canSpeak='speechSynthesis' in window;
+if(!canSpeak) voiceBtn.hidden=true;
+
+function renderTabs(){$('tabs').innerHTML=CH.map((c,i)=>`<button role="tab" type="button" aria-selected="${i===ch}" data-i="${i}"><b>${i+1}</b>${c.title}</button>`).join('')}
+function renderBrief(){const c=CH[ch],li=a=>`<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+  $('brief').innerHTML=`<section class="goal"><h3>목표</h3><p>${c.goal}</p></section><section><h3>실습 방법</h3>${li(c.how)}</section><section><h3>예상 결과</h3>${li(c.expect)}</section><section style="grid-column:1/-1"><h3>대시보드·데이터에서 봐야 할 것</h3>${li(c.watch)}</section>`;
+  $('scriptTitle').textContent=`${ch+1}단계 ${c.title}: 장면 대본`;
+  $('script').innerHTML=c.scenes.map((s,i)=>`<li><button type="button" data-i="${i}"><span class="n">${String(i+1).padStart(2,'0')}</span><span><span class="h">${esc(s.h)}</span><span class="t">${esc(s.n)}</span></span></button></li>`).join('');
+  barEl.innerHTML=c.scenes.map((_,i)=>`<span data-i="${i}" title="장면 ${i+1}"><i></i></span>`).join('')}
+function renderScene(animate){const c=CH[ch],s=c.scenes[sc];
+  stage.classList.toggle('still',!animate);
+  stage.innerHTML=`<svg viewBox="0 0 960 540" xmlns="http://www.w3.org/2000/svg">${defs}<rect width="960" height="540" style="fill:${C('bg')}"/>`+
+   `<text x="40" y="58" style="font-size:28px;font-weight:700;fill:${C('fg')}">${esc(s.h)}</text><text x="920" y="56" text-anchor="end" style="font-size:14px;fill:${C('dim')}">${ch+1}단계 · ${esc(c.title)}  ${sc+1}/${c.scenes.length}</text>${s.v()}</svg>`;
+  stage.setAttribute('aria-label',s.h);
+  cap.innerHTML=`<small>장면 ${sc+1} · ${esc(s.h)}</small>${esc(s.n)}`;
+  $('pos').textContent=`${ch+1}단계 ${sc+1} / ${c.scenes.length}`;
+  document.querySelectorAll('#script button').forEach((b,i)=>b.setAttribute('aria-current',i===sc));
+  elapsed=0;spoken=false;updateBar();
+  if(!playing){stage.classList.add('paused');stage.querySelector('svg').pauseAnimations?.()}else stage.classList.remove('paused');
+  if(playing&&voice) speak(s.n)}
+function updateBar(){const n=CH[ch].scenes.length,p=Math.min(1,elapsed/dur(CH[ch].scenes[sc]));
+  barEl.querySelectorAll('i').forEach((el,i)=>el.style.width=(i<sc?100:i===sc?p*100:0)+'%')}
+function speak(text){speechSynthesis.cancel();const parts=text.match(/[^.?!]+[.?!]?/g)||[text];
+  parts.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p.trim());u.lang='ko-KR';u.rate=1.05;
+    const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith('ko'));if(v)u.voice=v;
+    if(i===parts.length-1)u.onend=()=>{spoken=true};speechSynthesis.speak(u)})}
+function tick(now){if(!playing)return;elapsed+=(now-last)/1000;last=now;const d=dur(CH[ch].scenes[sc]);
+  if(voice){if(spoken&&elapsed>2){next(true);return}elapsed=Math.min(elapsed,d*.98)}else if(elapsed>=d){next(true);return}
+  updateBar();raf=requestAnimationFrame(tick)}
+function play(){if(playing)return;playing=true;playBtn.textContent='일시정지';
+  if(stage.classList.contains('still')||elapsed===0){renderScene(true)}else{stage.classList.remove('paused');stage.querySelector('svg').unpauseAnimations?.();if(voice)speak(CH[ch].scenes[sc].n)}
+  last=performance.now();raf=requestAnimationFrame(tick)}
+function pause(){playing=false;playBtn.textContent='재생';cancelAnimationFrame(raf);stage.classList.add('paused');stage.querySelector('svg').pauseAnimations?.();if(canSpeak)speechSynthesis.cancel()}
+function go(c,s,keepPlaying){cancelAnimationFrame(raf);if(canSpeak)speechSynthesis.cancel();
+  if(c!==ch){ch=c;renderTabs();renderBrief();try{history.replaceState(null,'','#ch'+(c+1))}catch(e){}}
+  sc=s;renderScene(keepPlaying);if(keepPlaying){last=performance.now();raf=requestAnimationFrame(tick)}}
+function next(auto){const n=CH[ch].scenes.length;if(sc<n-1)go(ch,sc+1,playing);else if(auto){pause();cap.innerHTML+=` <small style="margin-top:8px">이 단계가 끝났습니다. ${ch<5?`위 탭에서 ${ch+2}단계를 선택하세요.`:'모든 단계를 봤습니다.'}</small>`}else if(ch<5)go(ch+1,0,playing)}
+function prev(){if(sc>0)go(ch,sc-1,playing);else if(ch>0)go(ch-1,CH[ch-1].scenes.length-1,playing)}
+
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){pause();go(+b.dataset.i,0,false)}};
+$('script').onclick=e=>{const b=e.target.closest('button');if(b){go(ch,+b.dataset.i,false);play();window.scrollTo({top:0,behavior:'smooth'})}};
+barEl.onclick=e=>{const b=e.target.closest('span');if(b)go(ch,+b.dataset.i,playing)};
+playBtn.onclick=()=>playing?pause():play();stage.onclick=()=>playing?pause():play();
+$('next').onclick=()=>next(false);$('prev').onclick=prev;
+voiceBtn.onclick=()=>{voice=!voice;voiceBtn.setAttribute('aria-pressed',voice);if(!voice){speechSynthesis.cancel()}else if(playing){spoken=false;elapsed=0;speak(CH[ch].scenes[sc].n)}};
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;if(e.code==='Space'){e.preventDefault();playing?pause():play()}else if(e.key==='ArrowRight')next(false);else if(e.key==='ArrowLeft')prev()});
+const m=/^#ch([1-6])$/.exec(location.hash);ch=m?+m[1]-1:0;
+window.addEventListener('hashchange',()=>{const m=/^#ch([1-6])$/.exec(location.hash);if(m&&+m[1]-1!==ch){pause();go(+m[1]-1,0,false)}});
+renderTabs();renderBrief();renderScene(false);
+</script>
